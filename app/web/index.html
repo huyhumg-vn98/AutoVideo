@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xưởng Video</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e4e2dc;
+    --accent: #2f5d50; --accent-soft: #e3ece8; --warn: #a65b1a; --warn-soft: #f6eadf;
+    --bad: #a33a3a; --bad-soft: #f5e1e1; --ok: #2f7a4a; --ok-soft: #e1f0e6; --run: #2b5aa6; --run-soft: #e2eaf7;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
+         background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--panel);
+           border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; letter-spacing: .2px; }
+  header .sp { flex: 1; }
+  .layout { display: grid; grid-template-columns: 290px 1fr; min-height: calc(100vh - 53px); }
+  aside { border-right: 1px solid var(--line); background: var(--panel); padding: 14px 10px; overflow: auto; }
+  main { padding: 22px 28px 60px; max-width: 1050px; }
+  .ch-name { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .ch-name img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #eee; }
+  .ch-name small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .vid { display: block; padding: 6px 8px 6px 42px; border-radius: 8px; cursor: pointer; }
+  .vid .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .vid .dots { display: flex; gap: 3px; margin-top: 3px; }
+  .dots { display: flex; gap: 3px; }
+  .dot { display: inline-block; width: 18px; height: 5px; border-radius: 3px; background: var(--line); }
+  .dot.ok { background: var(--ok); } .dot.part { background: var(--warn); }
+  .sel { background: var(--accent-soft); }
+  .ch-name:hover, .vid:hover { background: #f0efeb; } .sel:hover { background: var(--accent-soft); }
+  .newv { margin: 4px 0 14px 42px; font-size: 12px; color: var(--accent); cursor: pointer; }
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  .sub { color: var(--muted); margin-bottom: 18px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12px;
+          background: #eeede9; color: var(--muted); white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.run { background: var(--run-soft); color: var(--run); } .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 12px;
+           border-radius: 8px; cursor: pointer; }
+  button:hover { border-color: #c9c6bd; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.armed { background: var(--warn); border-color: var(--warn); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .step { display: grid; grid-template-columns: 38px 1fr; gap: 14px; background: var(--panel); border: 1px solid var(--line);
+          border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px; }
+  .num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+         background: #eeede9; color: var(--muted); }
+  .num.ok { background: var(--ok); color: #fff; } .num.part { background: var(--warn); color: #fff; }
+  .num.run { background: var(--run); color: #fff; }
+  .step h3 { margin: 4px 0 2px; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .bar { height: 8px; background: #eeede9; border-radius: 4px; overflow: hidden; margin: 8px 0 2px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+  .bar.run > i { background: var(--run); }
+  .log { background: #1f1f1d; color: #d6d4cc; font: 12px/1.45 ui-monospace, Menlo, monospace; padding: 8px 10px;
+         border-radius: 8px; max-height: 160px; overflow: auto; white-space: pre-wrap; margin-top: 8px; }
+  .err { color: var(--bad); white-space: pre-wrap; font-size: 13px; margin-top: 6px; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 10px; font-size: 13px; }
+  .kv b { font-weight: 500; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  select, input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  audio, video { width: 100%; margin-top: 10px; border-radius: 8px; }
+  img.thumb { max-width: 320px; border-radius: 8px; margin-top: 10px; border: 1px solid var(--line); }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--ink); color: #fff; padding: 10px 14px;
+           border-radius: 8px; max-width: 460px; white-space: pre-wrap; opacity: 0; transition: opacity .2s; z-index: 9; }
+  .toast.show { opacity: 1; } .toast.bad { background: var(--bad); }
+  .empty { color: var(--muted); padding: 40px 0; }
+  code { background: #f0efeb; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .missing { font-size: 12px; color: var(--warn); margin-top: 4px; }
+  .chat { border: 1px solid var(--line); border-radius: 8px; background: #fbfaf8; max-height: 420px; overflow: auto;
+          padding: 10px 12px; margin-top: 10px; font-size: 13px; }
+  .chat .u { margin: 8px 0; padding: 6px 10px; background: var(--accent-soft); border-radius: 8px; white-space: pre-wrap; }
+  .chat .c { margin: 8px 0; white-space: pre-wrap; }
+  .chat .tl { color: var(--muted); font-size: 12px; margin: 2px 0; }
+  .chat .nt { color: var(--warn); font-size: 12px; margin: 4px 0; }
+  textarea { font: inherit; width: 100%; min-height: 60px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+  .ph-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+  .gallery figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+  .gallery img { width: 100%; display: block; } .gallery figcaption { padding: 6px 8px; font-size: 12px; }
+  .md { white-space: pre-wrap; font-size: 13px; background: #fbfaf8; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 8px; max-height: 420px; overflow: auto; }
+  .side-top { padding: 6px 8px 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .side-top .ch-name { font-weight: 600; color: var(--accent); }
+  .step.gon { display: grid; grid-template-columns: 38px 1fr; padding: 10px 18px; cursor: pointer; align-items: center; }
+  .step.gon:hover { border-color: #c9c6bd; }
+  .step.gon .num { width: 28px; height: 28px; font-size: 13px; }
+  .row1 { display: flex; gap: 12px; align-items: baseline; } .row1 .more { margin-left: auto; color: var(--accent); font-size: 13px; }
+  .step.now { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .viec { background: var(--accent-soft); border: 1px solid #c9dbd3; border-radius: var(--radius); padding: 12px 16px; margin-bottom: 14px; }
+  .viec-t { font-size: 12px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 2px; }
+  button.link { border: 0; background: none; padding: 2px 0; color: var(--accent); font-size: 13px; }
+  .adv { margin-top: 10px; } .adv-body { border-left: 2px solid var(--line); padding: 2px 0 4px 12px; margin-top: 4px; }
+  .goi { margin-top: 12px; } .goi-h { display: flex; gap: 10px; align-items: center; } .goi-h button { padding: 3px 10px; font-size: 13px; }
+  .md.one { max-height: none; }
+  .gallery figure { cursor: pointer; } .gallery figure.chon { outline: 3px solid var(--accent); }
+  .gallery figure.chon figcaption { color: var(--accent); font-weight: 600; }
+  .opt { display: flex; gap: 10px; align-items: center; margin: 6px 0; } .opt button { white-space: nowrap; }
+  a.btn { display: inline-block; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 12px; border-radius: 8px; text-decoration: none; }
+  a.btn:hover { border-color: #c9c6bd; }
+  .phude { margin-top: 8px; min-height: 44px; padding: 10px 14px; border-radius: 8px; background: #1f1f1d; color: #fff;
+           font-size: 18px; text-align: center; font-family: "Hiragino Sans", sans-serif; }
+  .card.nhan { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  table.gl td { vertical-align: middle; } table.gl tr.chon { background: var(--accent-soft); }
+  table.gl .meta { max-width: 560px; }
+  /* nhiều kênh: thanh bên, bảng tổng, hàng đợi */
+  aside { position: sticky; top: 53px; height: calc(100vh - 53px); }
+  .layout { grid-template-columns: 280px 1fr; }
+  .nav-i { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .nav-i:hover { background: #f0efeb; } .nav-i.sel { background: var(--accent-soft); color: var(--accent); }
+  .bd { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 99px; font-size: 11px; line-height: 18px; text-align: center;
+        background: #eeede9; color: var(--muted); font-weight: 600; }
+  .bd.can { background: var(--warn); color: #fff; } .bd.run { background: var(--run); color: #fff; }
+  .side-h { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 16px 10px 6px; font-weight: 600; }
+  input.tim { width: calc(100% - 8px); margin: 0 4px 8px; padding: 5px 9px; font-size: 13px; }
+  .kn { display: grid; grid-template-columns: 30px 1fr auto; gap: 9px; align-items: center; padding: 6px 6px 6px 8px; border-radius: 8px;
+        cursor: pointer; border-left: 3px solid transparent; margin-bottom: 2px; }
+  .kn:hover { background: #f0efeb; } .kn.sel { background: var(--accent-soft); }
+  .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px;
+        object-fit: cover; background: #eee; flex: none; }
+  .kn-t { min-width: 0; } .kn .ten, .kcard .ten { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kn small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kn small.warn, .warn-t { color: var(--warn); font-size: 13px; } .kn small.warn { font-size: 11.5px; }
+  .kn-r { display: flex; align-items: center; gap: 4px; }
+  .chev { border: 0; background: none; padding: 2px 6px; color: var(--muted); font-size: 15px; border-radius: 6px; } .chev:hover { background: #e6e4de; }
+  a.crumb { text-decoration: none; display: inline-block; margin-bottom: 6px; } .kc-h.big { grid-template-columns: 34px 1fr; margin-bottom: 4px; } .kc-h.big .av { width: 34px; height: 34px; } .kc-h.big h2 { margin: 0; }
+  .pipe div { font-size: 10.5px; }
+  .ld { width: 8px; height: 8px; border-radius: 50%; background: var(--run); animation: nhay 1.2s infinite; }
+  @keyframes nhay { 50% { opacity: .25; } }
+  .kv-list { margin: 0 0 8px 22px; padding-left: 6px; border-left: 1px solid var(--line); }
+  .kv-list .vid { padding: 5px 8px; } .vid.sub2 { padding: 4px 10px 4px 30px; }
+  .vid .dots { align-items: center; } .vt { font-size: 11px; color: var(--muted); margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .newv { margin: 2px 0 2px 8px; } .newv.muted { color: var(--muted); }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
+  .tile b { display: block; font-size: 24px; line-height: 1.2; } .tile span { color: var(--muted); font-size: 12px; }
+  .tile.can { border-color: var(--warn); } .tile.can b { color: var(--warn); } .tile.link { cursor: pointer; } .tile.link:hover { border-color: #c9c6bd; }
+  .tg { margin-top: 12px; } .tg:first-of-type { margin-top: 4px; }
+  .tg-h { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .tg-h .bd { margin-left: 0; } .tg-h .sp { flex: 1; } .tg-h button { padding: 3px 10px; font-size: 13px; }
+  .todo { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .todo:last-child { border-bottom: 0; } .todo .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+  .todo .tt .err { white-space: normal; } .todo button { padding: 3px 10px; font-size: 13px; }
+  .stt { width: 20px; text-align: center; color: var(--muted); font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 1px 9px 1px 7px; border-radius: 99px; background: #f0efeb;
+          white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  h3.sec { font-size: 14px; margin: 18px 0 8px; }
+  .kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kcard { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--line); border-radius: var(--radius); padding: 12px 14px; cursor: pointer; }
+  .kcard:hover { border-color: #c9c6bd; } .kc-h { display: grid; grid-template-columns: 30px 1fr; gap: 9px; align-items: center; } .kc-h > div { min-width: 0; }
+  .pipe { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 8px; }
+  .pipe div { text-align: center; font-size: 10px; color: var(--muted); background: #f5f4f1; border-radius: 5px; padding: 3px 0; white-space: nowrap; overflow: hidden; }
+  .pipe div b { display: block; font-size: 14px; color: #c3c0b8; } .pipe div.co { background: var(--warn-soft); } .pipe div.co b { color: var(--warn); }
+  .filt { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .filt button { padding: 4px 11px; font-size: 13px; } .filt button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .qj { padding: 10px 0; border-bottom: 1px solid var(--line); } .qj:last-child { border-bottom: 0; }
+  .qj-h { display: flex; align-items: center; gap: 10px; font-size: 13px; } .qj-h .sp { flex: 1; } .qj-h button { padding: 3px 10px; font-size: 13px; }
+  .card.nhan-bad { border-color: var(--bad); }
+  @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Xưởng Video</h1>
+  <button onclick="api('POST','/api/mo-app/muse')">Mở thư mục Muse Studio</button>
+  <span class="sp"></span>
+  <span id="diskPill" class="pill"></span>
+  <span id="jobsPill" class="pill">Không có việc đang chạy</span>
+</header>
+<div class="layout">
+  <aside id="side"><div id="sideNav"></div>
+    <div class="side-h"><span id="sideSoKenh">Kênh</span></div>
+    <input id="timKenh" class="tim" placeholder="Tìm kênh…" oninput="timKenh(this.value)">
+    <div id="sideList"></div></aside>
+  <main id="main"><div class="empty">Đang tải…</div></main>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const S = { ai33: null, ov: null, sel: null, video: null, armed: null, ph: {}, fmt: {}, drafts: {}, chon: new Set(), hd: null };
+const STEP_NAMES = ['Kịch bản', 'Giọng đọc', 'Prompt', 'Clip Muse', 'Dựng', 'Đăng'];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mb = n => n == null ? '' : n > 1e9 ? (n/1e9).toFixed(2)+' GB' : (n/1e6).toFixed(1)+' MB';
+const mins = s => s ? `${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}` : '';
+
+function toast(msg, bad) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', bad ? 7000 : 3500);
+}
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined });
+  let data = null; try { data = await r.json(); } catch {}
+  if (!r.ok) { toast((data && data.detail) || `Lỗi ${r.status}`, true); throw new Error(data && data.detail); }
+  return data;
+}
+// Nút cần xác nhận: bấm lần 1 đổi màu, bấm lần 2 trong 4 giây mới chạy (không dùng hộp thoại trình duyệt)
+function armed(key, label, fn) {
+  if (S.armed === key) { S.armed = null; fn(); return; }
+  S.armed = key; force = true; render(); force = false; setTimeout(() => { if (S.armed === key) { S.armed = null; force = true; render(); force = false; } }, 4000);
+}
+function abtn(key, label, armedLabel, fn, cls='') {
+  const on = S.armed === key;
+  const b = document.createElement('button');
+  b.textContent = on ? armedLabel : label; b.className = on ? 'armed' : cls;
+  b.onclick = () => armed(key, label, fn);
+  return b.outerHTML.replace('<button', `<button data-armed="${key}"`);
+}
+const armedFns = {};
+
+async function copy(text) {
+  await navigator.clipboard.writeText(text);
+  toast('Đã chép lệnh. Mở Claude Code trong thư mục xưởng rồi dán vào.');
+}
+
+// ---------------------------------------------------------------- tải dữ liệu
+async function loadOverview() {
+  S.ov = await api('GET', '/api/overview');
+  const sel = S.sel || {};
+  if (sel.ma) S.video = await api('GET', `/api/video/${sel.kenh}/${sel.ma}`);
+  else if (sel.kenh) {
+    const c = S.ov.channels.find(x => x.kenh === sel.kenh);
+    S.fmt[sel.kenh] = await api('GET', `/api/channel/${sel.kenh}/format-hinh`);
+    for (const r of (c?.phien || [])) S.ph[r.id] = await api('GET', '/api/phien/' + r.id);
+  } else if (sel.kenhMoi && sel.pid) S.ph[sel.pid] = await api('GET', '/api/phien/' + sel.pid);
+  if (sel.tong || sel.hangDoi) S.hd = await api('GET', '/api/hang-doi');
+  render();
+}
+
+function running() { return (S.ov?.jobs || []).filter(j => j.status === 'running'); }
+function busyAll() { return running().length + (S.ov?.claude_chay?.length || 0) + (S.ov?.hang_doi || 0); }
+
+let pollT = null;
+function schedule() {
+  clearTimeout(pollT);
+  pollT = setTimeout(async () => { try { await loadOverview(); } catch {} schedule(); }, busyAll() ? 2000 : 10000);
+}
+
+function select(kenh, ma) {
+  S.sel = { kenh, ma }; S.video = null; S.armed = null; S.lastHtml = null; force = true; setTimeout(() => force = false, 1500);
+  location.hash = ma ? `${kenh}/${ma}` : kenh;
+  if (kenh === '_kenh_moi') { S.sel = { kenhMoi: true, pid: ma || null }; }
+  if (kenh === '_tong') { S.sel = { tong: true }; }
+  if (kenh === '_hang_doi') { S.sel = { hangDoi: true }; }
+  loadOverview();
+}
+
+// ---------------------------------------------------------------- vẽ
+function stepState(s) {
+  return [s.kich_ban, s.giong, s.prompt, s.clip_ok, s.dung, s.dang].map((ok, i) =>
+    ok ? 'ok' : (i === 3 && s.clip && s.clip !== '-' && !s.clip.startsWith('0/')) ? 'part' : '');
+}
+
+let force = false;
+function render() {
+  const ov = S.ov; if (!ov) return;
+  // header
+  const run = running(), jp = document.getElementById('jobsPill');
+  const dk = ov.o_dia, dp = document.getElementById('diskPill');
+  if (dk) { const free = dk.trong / 1e9; dp.className = 'pill ' + (free < 30 ? 'bad' : free < 80 ? 'warn' : '');
+    dp.textContent = `Ổ đĩa còn ${free.toFixed(0)} GB`; }
+  const cl = ov.claude_chay || [], labels = run.map(j => j.label).concat(cl.map(t => 'Claude: ' + t));
+  jp.className = 'pill ' + (labels.length ? 'run' : ''); jp.textContent = (labels.length ? `${labels.length} việc đang chạy: ` + labels.join(' · ') : 'Không có việc đang chạy') + (ov.hang_doi ? ` · ${ov.hang_doi} việc chờ` : '');
+  jp.style.cursor = 'pointer'; jp.onclick = () => select('_hang_doi');
+
+  renderSide();
+
+  const m = document.getElementById('main');
+  if (!S.sel) return;
+  const html = S.sel.tong ? tongView() : S.sel.hangDoi ? hangDoiView() : S.sel.kenhMoi ? kenhMoiView() : !S.sel.ma ? channelView(ov.channels.find(c => c.kenh === S.sel.kenh)) : S.video ? videoView(S.video) : null;
+  if (html == null || html === S.lastHtml) return;
+  // không vẽ lại khi đang gõ/chọn hoặc đang nghe/xem (tránh mất chữ, dừng audio)
+  const busy = m.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)
+    || [...m.querySelectorAll('audio,video')].some(x => !x.paused);
+  if (busy && !force) return;
+  S.lastHtml = html; m.innerHTML = html;
+  bindArmed();
+  m.querySelectorAll('.chat').forEach(x => x.scrollTop = x.scrollHeight);
+}
+
+function bindArmed() {
+  document.querySelectorAll('button[data-armed]').forEach(b => {
+    const key = b.dataset.armed; b.onclick = () => armed(key, '', armedFns[key]);
+  });
+}
+
+// ---------------------------------------------------------------- trang kênh
+function channelView(c) {
+  if (!c) return '<div class="empty">Không thấy kênh.</div>';
+  const st = c.doi_thu.stats || {};
+  const eng = c.giong?.engine || 'ai33', cur = eng === 'ai33' ? c.giong?.voice : '';
+  const rows = c.plan.map(p => {
+    const v = c.videos.find(x => x.so === p.so);
+    const act = v ? `<a href="#" onclick="select('${c.kenh}','${v.ma}');return false">Mở</a>`
+      : `<button ${c.giong?.voice ? '' : 'disabled title="Chọn giọng đọc cho kênh trước"'} onclick="newVideo('${c.kenh}','${p.so}')">Tạo</button>`;
+    return `<tr><td>${esc(p.so)}</td><td>${esc(p.tieu_de)}</td><td>${v ? stepState(v.s).filter(x => x === 'ok').length + '/6 bước' : '—'}</td><td>${act}</td></tr>`;
+  }).join('');
+  return `
+    <div class="kc-h big">${avatar(c)}<h2>${esc(c.ten)}</h2></div>
+    <div class="sub">${esc(c.meaning_vi || '')} · ${esc(c.handle || '')} · thị trường ${esc(c.market)} · giai đoạn ${esc(c.stage)}</div>
+    ${c.giong?.voice ? '' : giongCard(c)}
+    <div class="grid2">
+      <div class="card"><h3>Đối thủ</h3><div class="kv">
+        <b>Kênh</b><span>${c.doi_thu.url ? `<a href="${esc(c.doi_thu.url)}" target="_blank">${esc(c.doi_thu.name)}</a>` : esc(c.doi_thu.name)}</span>
+        <b>Người đăng ký</b><span>${esc(st.subscribers ?? '—')}</span>
+        <b>Số video</b><span>${esc(st.videos ?? '—')}</span>
+        <b>Tổng lượt xem</b><span>${esc(st.total_views_about_page?.toLocaleString('vi-VN') ?? '—')}</span>
+        <b>Thời lượng TB</b><span>${st.avg_duration_sec ? mins(st.avg_duration_sec) + ' phút' : '—'}</span>
+        <b>Nhịp đăng</b><span>${esc(st.upload_cadence ?? '—')}</span>
+      </div></div>
+      <div class="card"><h3>KEY của đối thủ</h3><div class="meta">${esc(c.doi_thu.key || '—')}</div>
+        <div class="note">Format hình (rea-video): ${c.format_hinh ? '<span class="pill ok">đã chốt</span>' : c.format_nhap ? '<span class="pill warn">có bản nháp, chờ chốt</span>' : '<span class="pill">chưa có — xem mục Mổ xẻ bên dưới</span>'}</div></div>
+    </div>
+    ${channelExtra(c)}
+    ${c.giong?.voice ? giongCard(c) : ''}
+    ${tuDongCard(c)}
+    <div class="card"><h3>10 video đã duyệt</h3>
+      <table><tr><th>#</th><th>Tiêu đề</th><th>Tiến độ</th><th></th></tr>${rows || '<tr><td colspan=4>Chưa có danh sách video trong state.json</td></tr>'}</table>
+    </div>`;
+}
+// ---------------------------------------------------------------- tự nối bước (không đổi chất lượng)
+function tuDongCard(c) {
+  const td = c.tu_dong || {};
+  const o = (k, t, g) => `<div class="opt"><label><input type="checkbox" ${td[k] !== false ? 'checked' : ''} onchange="setTuDong('${c.kenh}','${k}',this.checked)"> <b>${t}</b></label><span class="meta">${g}</span></div>`;
+  return `<div class="card"><h3>Máy tự nối bước</h3>
+    <div class="meta" style="margin-bottom:6px">Máy chỉ bấm hộ nút bạn vẫn bấm; mấy chỗ quyết định chất lượng (duyệt dàn ý, chọn style, chọn thumbnail, đăng) vẫn chờ bạn.</div>
+    ${o('giong', 'Kịch bản xong → tự tạo giọng đọc', 'Chạy khi kịch bản đã duyệt đủ phần và Claude đã dừng viết. Sửa kịch bản sau đó thì bấm Đọc lại (tốn thêm credit).')}
+    ${o('prompt', 'Giọng xong → Claude tự bắt đầu làm prompt', 'Claude vẫn dừng ở 3 style chờ bạn chọn.')}
+    ${o('dang', 'Dựng xong → Claude tự viết mô tả, thẻ, prompt thumbnail', 'Gói đăng sẵn khi video vừa dựng xong.')}
+    <div class="note">Áp dụng cho mọi video của kênh này. Prompt luôn tự chép sang Muse, clip đủ thì tự dựng (bật/tắt tự dựng ở từng video).</div></div>`;
+}
+async function setTuDong(kenh, k, on) { await api('POST', `/api/channel/${kenh}/tu-dong`, { [k]: on }); toast(on ? 'Đã bật' : 'Đã tắt'); loadOverview(); }
+// ---------------------------------------------------------------- chọn giọng đọc của kênh
+S.gk = S.gk || {}; S.gf = S.gf || { gioi: '', n: 12 };
+function giongCard(c) {
+  const g = c.giong?.voice ? c.giong : null, k = 'gk_' + c.kenh, open = !g || S.adv[k], data = S.gk[c.kenh];
+  if (open && !data && !S.gkTai) {
+    S.gkTai = true;
+    api('GET', `/api/channel/${c.kenh}/giong-chon`).then(r => {
+      S.gk[c.kenh] = r; S.gkTai = false; veLai();
+      if (r.dang_tai) setTimeout(() => { delete S.gk[c.kenh]; veLai(); }, 15000);
+    }).catch(() => { S.gkTai = false; });
+  }
+  let h = `<div class="card ${g ? '' : 'nhan'}"><h3>${g ? 'Giọng đọc của kênh' : 'Bước đầu tiên: chọn giọng đọc cho kênh'}</h3>`;
+  if (g) h += `<div class="opt"><b>${esc((g.voice_name || g.voice).replace(/ \(ai33.*\)/, ''))}</b>
+      <span class="meta">tốc độ đọc</span><input id="aiSpeed" type="number" step="0.05" min="0.7" max="1.3" value="${esc(g.speed ?? 1)}" style="width:70px" onchange="luuTocDo('${c.kenh}')">
+      <button class="link" onclick="moAdv('${k}')">${open ? 'Đóng ▴' : 'Đổi giọng ▸'}</button></div>`;
+  else h += `<div class="meta">Mọi video của kênh sẽ đọc bằng giọng này. Bấm ▶ để nghe mẫu (miễn phí). Bấm "Đọc thử" để nghe giọng đó đọc chính câu trong kịch bản của kênh (khoảng 20đ một lần). Ưng thì bấm "Chọn".</div>`;
+  if (open) {
+    if (!data) h += '<div class="note">Đang tải danh sách giọng…</div>';
+    else {
+      const ds = data.giong.filter(v => !S.gf.gioi || v.gioi === S.gf.gioi);
+      const loc = (x, l) => `<button class="${S.gf.gioi === x ? 'primary' : ''}" onclick="S.gf.gioi='${x}';S.gf.n=12;veLai()">${l}</button>`;
+      h += `<div class="btns">${loc('', 'Tất cả')}${loc('male', 'Giọng nam')}${loc('female', 'Giọng nữ')}
+          <span class="meta" style="align-self:center">${ds.length} giọng ${data.ngon_ngu ? esc({ ja: 'tiếng Nhật', ko: 'tiếng Hàn', en: 'tiếng Anh', vi: 'tiếng Việt', zh: 'tiếng Trung' }[data.ngon_ngu] || data.ngon_ngu) + ' (theo ngôn ngữ kênh đã phân tích)' : '· kênh chưa chốt thị trường nên đang hiện mọi ngôn ngữ'}${data.dang_tai ? ' · đang cập nhật danh sách…' : ''}</span></div>
+        <table class="gl">${ds.slice(0, S.gf.n).map(v => `<tr class="${g && g.voice === v.id ? 'chon' : ''}">
+          <td><button title="Nghe mẫu" ${v.nghe ? '' : 'disabled'} onclick="ngheMau('${esc(v.nghe || '')}')">▶</button></td>
+          <td><b>${esc(v.ten)}</b><div class="meta">${v.loc ? esc(v.loc) + ' · ' : ''}${v.gioi === 'male' ? 'Nam' : v.gioi === 'female' ? 'Nữ' : ''}${v.tuoi ? ' · ' + esc(String(v.tuoi).replace('_', ' ')) : ''} · ${esc(v.mo_ta)}</div></td>
+          <td style="white-space:nowrap"><button onclick="docThu('${c.kenh}','${esc(v.id)}')">${v.da_thu ? 'Nghe lại câu thử' : 'Đọc thử'}</button>
+            ${g && g.voice === v.id ? '<span class="pill ok">Đang dùng</span>' : `<button class="primary" onclick="chonGiong('${c.kenh}','${esc(v.id)}')">Chọn</button>`}</td></tr>`).join('')}</table>
+        ${ds.length > S.gf.n ? `<button class="link" onclick="S.gf.n+=20;veLai()">Xem thêm (${ds.length - S.gf.n} giọng nữa) ▾</button>` : ''}`;
+    }
+  }
+  return h + '</div>';
+}
+function ngheMau(url) { if (S.au) S.au.pause(); S.au = new Audio(url); S.au.play().catch(() => toast('Không phát được mẫu', true)); }
+async function docThu(kenh, id) {
+  const v = S.gk[kenh]?.giong.find(x => x.id === id);
+  if (!v?.da_thu) toast('Đang đọc thử… (vài giây)');
+  const r = await api('POST', `/api/channel/${kenh}/giong-thu`, { voice: id });
+  if (v) v.da_thu = true; ngheMau(r.url); veLai();
+}
+async function chonGiong(kenh, id) {
+  const v = S.gk[kenh]?.giong.find(x => x.id === id), cur = S.ov.channels.find(c => c.kenh === kenh)?.giong;
+  const ncc = { elevenlabs: 'ElevenLabs', minimax: 'MiniMax', fishaudio: 'FishAudio', edge: 'Edge' }[v?.ncc] || v?.ncc;
+  await api('PUT', `/api/channel/${kenh}/giong`, { engine: 'ai33', voice: id, speed: cur?.speed || 1,
+    voice_name: v ? `${v.ten.split(' - ')[0]} (ai33 · ${ncc})` : id });
+  S.adv['gk_' + kenh] = false; toast('Đã chọn giọng cho kênh'); await loadOverview(); veLai();
+}
+async function luuTocDo(kenh) {
+  const g = S.ov.channels.find(c => c.kenh === kenh)?.giong; if (!g) return;
+  await api('PUT', `/api/channel/${kenh}/giong`, { ...g, engine: 'ai33', speed: +document.getElementById('aiSpeed').value || 1 });
+  toast('Đã lưu tốc độ đọc'); loadOverview();
+}
+async function newVideo(kenh, so) {
+  const r = await api('POST', `/api/channel/${kenh}/video`, { so });
+  toast('Đã tạo video ' + r.ma); select(kenh, r.ma);
+}
+
+// ---------------------------------------------------------------- trang video
+function jobOf(v, kind) {
+  return v.jobs.filter(j => j.kind === kind).sort((a, b) => b.started - a.started)[0];
+}
+function jobBox(j) {
+  if (!j) return '';
+  const pct = j.progress != null ? Math.round(j.progress * 100) : null;
+  const cls = j.status === 'running' ? 'run' : j.status === 'done' ? 'ok' : j.status === 'error' ? 'bad' : 'warn';
+  let h = `<div style="margin-top:10px"><span class="pill ${cls}">${esc(j.label)} — ${esc(j.msg || j.status)}</span>`;
+  if (j.status === 'running') h += `<div class="bar run"><i style="width:${pct ?? 3}%"></i></div>`;
+  if (j.error) h += `<div class="err">${esc(j.error)}</div>`;
+  if ((j.kind === 'dung' || j.kind === 'thumb') && j.log?.length && j.status !== 'done') h += `<div class="log">${esc(j.log.slice(-12).join('\n'))}</div>`;
+  return h + '</div>';
+}
+function step(n, cls, title, badge, body) {
+  return `<div class="step"><div class="num ${cls}">${cls === 'ok' ? '✓' : n}</div><div>
+    <h3>${title} ${badge || ''}</h3>${body}</div></div>`;
+}
+function openBtn(v, sub, label='Mở thư mục') {
+  return `<button onclick="api('POST','/api/video/${v.kenh}/${v.ma}/mo',{sub:'${sub}'})">${label}</button>`;
+}
+function claudeBtn(v, key, label) {
+  return `<button onclick='copy(${JSON.stringify(v.claude[key]).replace(/'/g, "&#39;")})'>${label}</button>`;
+}
+
+// ---------------------------------------------------------------- trang video: chỉ mở bước đang làm, phần kỹ thuật vào "Nâng cao"
+const VIEC = {
+  1: 'Viết kịch bản: bấm <b>Viết kịch bản với Claude</b>, duyệt dàn ý rồi duyệt bản viết.',
+  2: 'Tạo giọng đọc: máy tự tạo khoảng 3 phút sau khi kịch bản xong (nếu kênh bật tự nối bước). Muốn chạy ngay thì bấm <b>Tạo giọng đọc</b> (khoảng 3.000đ, xong sau 5–10 phút).',
+  3: 'Làm prompt: Claude tự bắt đầu khi giọng xong (nếu kênh bật tự nối bước), bạn chỉ chọn 1 trong 3 style. Chưa thấy thì bấm <b>Làm prompt với Claude</b>.',
+  4: 'Chạy clip: bấm <b>Mở Muse cho video này</b>, trong Muse bấm <b>Chạy tất cả các tab</b>. Đủ clip thì xưởng tự dựng.',
+  5: 'Dựng video: xưởng tự dựng khi đủ clip. Nếu chưa chạy, bấm <b>Dựng video</b>.',
+  6: 'Đăng lên YouTube: chép tiêu đề, mô tả, thẻ; chọn thumbnail; mở file video rồi kéo lên YouTube. Đăng xong bấm <b>Đã đăng</b>.',
+  0: 'Video đã đăng. Muốn lấy lại dung lượng thì mở <b>Dọn ổ đĩa</b> ở cuối trang.',
+};
+S.mo = S.mo || {}; S.adv = S.adv || {}; S.cp = {}; S.full = S.full || {};
+function veLai() { force = true; S.lastHtml = null; render(); force = false; }
+function moBuoc(k, dflt) { S.mo[k] = !((k in S.mo) ? S.mo[k] : dflt); veLai(); }
+function moAdv(k) { S.adv[k] = !S.adv[k]; veLai(); }
+function adv(k, label, html) {
+  if (!html) return '';
+  return `<div class="adv"><button class="link" onclick="moAdv('${k}')">${S.adv[k] ? '▾' : '▸'} ${label}</button>
+    ${S.adv[k] ? `<div class="adv-body">${html}</div>` : ''}</div>`;
+}
+// 1 dòng tuỳ chọn: nút + giải thích ngắn bằng lời thường
+function opt(btn, giai_thich) { return btn ? `<div class="opt">${btn}<span class="meta">${giai_thich}</span></div>` : ''; }
+// khung trò chuyện của bước đã xong: chỉ hiện khi đã có phiên, để xem lại
+function xemLai(k, rec, startJs) { return rec ? adv(k, 'Xem lại trò chuyện với Claude', phienBox(rec, startJs, '')) : ''; }
+function chepBtn(key, text, label = 'Chép') { S.cp[key] = text; return `<button onclick="chep('${key}')">${label}</button>`; }
+async function chep(key) { await navigator.clipboard.writeText(S.cp[key] || ''); toast('Đã chép'); }
+
+function buoc(v, n, cls, title, tomtat, body, dflt) {
+  const k = v.ma + ':' + n, open = (k in S.mo) ? S.mo[k] : dflt;
+  if (!open) return `<div class="step gon" onclick="moBuoc('${k}', ${dflt})"><div class="num ${cls}">${cls === 'ok' ? '✓' : n}</div>
+    <div class="row1"><b>${title}</b><span class="meta">${tomtat || ''}</span><span class="more">Xem ▸</span></div></div>`;
+  return `<div class="step ${dflt ? 'now' : ''}"><div class="num ${cls}">${cls === 'ok' ? '✓' : n}</div><div>
+    <h3>${title} <span class="meta" style="font-weight:400">${tomtat || ''}</span>
+      ${dflt ? '' : `<button class="link" style="margin-left:auto" onclick="moBuoc('${k}', ${dflt})">Thu gọn ▴</button>`}</h3>${body}</div></div>`;
+}
+
+function videoView(v) {
+  const s = v.steps, base = `/f/${v.kenh}/${v.ma}/`, U = `/api/video/${v.kenh}/${v.ma}`;
+  const jg = jobOf(v, 'giong'), jd = jobOf(v, 'dung');
+  const runG = ['running', 'queued'].includes(jg?.status), runD = ['running', 'queued'].includes(jd?.status);
+  const ok = [s.kich_ban.ok, s.giong.ok, s.prompt.ok, s.clip.ok, s.dung.ok, s.dang.ok];
+  const nx = ok.indexOf(false) + 1;              // 0 = xong hết
+  const chay = runG ? 2 : runD ? 5 : 0;
+  const now = n => n === nx || n === chay;
+  const phRun = Object.entries(v.phien || {}).find(([, r]) => r.status === 'running');
+  const ck = S.ov.channels.find(c => c.kenh === S.sel.kenh);
+  let h = `${ck ? `<a href="#" class="crumb" onclick="select('${ck.kenh}');return false">${chip(ck)}</a>` : ''}<h2>${esc(v.so)} · ${esc(v.tieu_de || v.ma)}</h2>
+    <div class="sub">${ok.filter(Boolean).length}/6 bước xong ${openBtn(v, '', 'Mở thư mục video')}</div>
+    <div class="viec"><div class="viec-t">${nx ? `Việc tiếp theo · bước ${nx}/6` : 'Hoàn thành'}</div>
+      <div>${chay ? `⏳ Đang chạy: ${esc((chay === 2 ? jg : jd).label)} — ${esc((chay === 2 ? jg : jd).msg || '')}` : phRun ? '⏳ Claude đang làm, xem khung trò chuyện bên dưới.' : VIEC[nx]}</div></div>`;
+
+  // 1 Kịch bản
+  const kb = s.kich_ban;
+  h += buoc(v, 1, kb.ok ? 'ok' : '', 'Kịch bản', kb.ok ? `${kb.chars.toLocaleString('vi-VN')} ký tự` : '',
+    (kb.ok && v.phien.kich_ban?.status !== 'running'
+       ? opt(openBtn(v, '1_kich-ban', 'Mở thư mục kịch bản'), 'xem hoặc sửa tay lời đọc (file script.txt)')
+         + xemLai('kb_ph', v.phien.kich_ban, "startVideoClaude('kich_ban', false)")
+       : phienBox(v.phien.kich_ban, "startVideoClaude('kich_ban', false)", 'Viết kịch bản với Claude')), now(1));
+
+  // 2 Giọng đọc
+  armedFns.redo_giong = async () => { await api('POST', U + '/giong', { force: true }); loadOverview(); };
+  const g = s.giong;
+  h += buoc(v, 2, g.ok ? 'ok' : runG ? 'run' : '', 'Giọng đọc',
+    g.ok ? `${esc((g.voice || '').replace(/ \(ai33.*\)/, ''))} · ${g.duration ? mins(g.duration) + ' phút' : ''} · phụ đề ${g.srt_lines} câu` : '',
+    (g.ok ? `<audio controls preload="none" src="${base}${esc(g.wav.path)}" data-srt="${base}${esc(g.srt.path)}" onplay="chayPhuDe(this)"></audio>
+       <div class="phude" id="phude">▶ Bấm nghe để xem phụ đề chạy theo giọng</div>
+       <div class="btns"><a class="btn" href="${base}${esc(g.srt.path)}" download="giong.srt">Tải phụ đề (SRT)</a>
+         <a class="btn" href="${base}${esc(g.wav.path)}" download="giong.wav">Tải giọng đọc (WAV)</a></div>
+       <div class="note">Phụ đề SRT được tạo tự động cùng giọng đọc, khớp từng câu. Bản dựng video dùng luôn file này.</div>`
+          : `<div class="btns"><button class="primary" ${runG || !s.kich_ban.ok ? 'disabled' : ''} onclick="startTTS()">Tạo giọng đọc</button></div>`)
+    + jobBox(jg)
+    + (g.ok ? adv('g_adv', 'Thêm tuỳ chọn',
+        opt(!runG ? abtn('redo_giong', 'Đọc lại toàn bộ', 'Bấm lần nữa để đọc lại') : '', 'tạo lại giọng từ đầu (tốn khoảng 3.000đ). Dùng khi đã sửa kịch bản; bản cũ được cất lại')
+        + opt(openBtn(v, '2_giong-doc', 'Mở thư mục giọng đọc'), 'file âm thanh và phụ đề')) : ''), now(2));
+
+  // 3 Prompt
+  const p = s.prompt;
+  h += buoc(v, 3, p.ok ? 'ok' : '', 'Prompt cảnh', p.ok ? `${p.canh} cảnh` : '',
+    (p.ok && v.phien.prompt?.status !== 'running'
+       ? opt(openBtn(v, '3_prompt', 'Mở thư mục prompt'), 'danh sách cảnh và prompt từng cảnh')
+         + xemLai('p_ph', v.phien.prompt, "startVideoClaude('prompt', false)")
+       : phienBox(v.phien.prompt, "startVideoClaude('prompt', false)", 'Làm prompt với Claude')
+         + '<div class="note">Claude đề xuất 3 style rồi dừng để bạn chọn.</div>'), now(3));
+
+  // 4 Clip
+  const c = s.clip, pct = c.need ? Math.round(c.have / c.need * 100) : 0;
+  armedFns.muse_force = async () => { const r = await api('POST', U + '/gui-muse', { force: true }); toast(r.msg); loadOverview(); };
+  h += buoc(v, 4, c.ok ? 'ok' : c.have ? 'part' : '', 'Clip Muse', c.need ? `${c.have}/${c.need} clip` : '',
+    `${c.need ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+     ${c.missing_count && c.have ? `<div class="missing">Còn thiếu ${c.missing_count} cảnh: ${c.missing.join(', ')}${c.missing_count > c.missing.length ? '…' : ''}</div>` : ''}
+     <div class="btns"><button class="${c.ok ? '' : 'primary'}" ${p.ok ? '' : 'disabled'} onclick="moMuse('clip')">Mở Muse cho video này</button></div>
+     <div class="note">Trong Muse bấm <b>Chạy tất cả các tab</b>. Tài khoản nào hết lượt sẽ tự chuyển prompt sang tài khoản khác.</div>`
+    + adv('c_adv', 'Thêm tuỳ chọn',
+        opt(c.muse_prompt ? abtn('muse_force', 'Gửi lại prompt cho Muse', 'Bấm lần nữa để thay prompt trong Muse')
+                          : `<button ${p.ok ? '' : 'disabled'} onclick="sendMuse()">Gửi prompt cho Muse</button>`,
+            c.muse_prompt ? 'chỉ cần khi đã sửa prompt sau khi gửi; Muse sẽ dùng bản mới' : 'thường xưởng tự gửi khi làm prompt xong')
+        + opt(openBtn(v, '4_clips', 'Mở thư mục clip'), 'các clip Muse đã tạo')), now(4));
+
+  // 5 Dựng
+  const d = s.dung, need = c.need;
+  armedFns.stop_render = async () => { await api('POST', `/api/jobs/${jd.id}/dung-lai`); loadOverview(); };
+  const sb = v.tu_dung.subs !== false, fk = sb ? 'final_sub' : 'final';
+  const xem = d[fk] ? fk : d.final_sub ? 'final_sub' : d.final ? 'final' : null;
+  const dw = sb ? d.work_sub : d.work;
+  h += buoc(v, 5, d.ok ? 'ok' : runD ? 'run' : '', 'Dựng video',
+    d[fk] ? `${sb ? 'có' : 'không'} phụ đề · ${mb(d[fk].size)}` : '',
+    (xem ? `<video controls preload="none" src="${base}5_dung/${xem}.mp4"></video>` : '')
+    + (!runD && need && dw.done && !d[fk] ? `<div class="note">Đã dựng dở ${dw.done}/${need} cảnh. Bấm dựng để làm tiếp.</div>` : '')
+    + `<div class="btns">${d[fk] ? '' : `<button class="primary" ${runD || !c.ok || !g.ok ? 'disabled' : ''} onclick="startRender()">Dựng video</button>`}
+       ${runD ? abtn('stop_render', jd.status === 'queued' ? 'Huỷ khỏi hàng đợi' : 'Dừng', 'Bấm lần nữa để xác nhận') : ''}</div>`
+    + jobBox(jd)
+    + adv('d_adv', 'Tuỳ chỉnh dựng (phụ đề, âm nền…)', `
+      <div class="note"><label><input type="checkbox" ${v.tu_dung.bat ? 'checked' : ''} onchange="setAuto(this.checked)"> Tự dựng khi Muse tạo đủ clip</label></div>
+      <div class="note"><label><input type="checkbox" ${sb ? 'checked' : ''} onchange="setSubs(this.checked)"> Có phụ đề</label>
+        <span class="meta">(bỏ tick thì dựng bản không phụ đề)</span></div>
+      <div class="note"><label><input type="checkbox" id="amnen_bat" ${v.am_nen > 0 ? 'checked' : ''} onchange="setAmNen()"> Giữ tiếng gốc của clip làm âm nền</label>
+        · mức <select id="amnen_muc" onchange="setAmNen()" ${v.am_nen > 0 ? '' : 'disabled'}>${[0.1, 0.15, 0.2, 0.3].map(x =>
+          `<option ${Math.abs((v.am_nen || v.am_nen_kenh || 0.2) - x) < 1e-6 ? 'selected' : ''}>${x}</option>`).join('')}</select>
+        · <label><input type="checkbox" id="amnen_kenh"> làm mặc định cho video mới của kênh</label></div>
+      ${opt(d[fk] ? `<button ${runD || !c.ok || !g.ok ? 'disabled' : ''} onclick="startRender()">Dựng lại</button>` : '', 'dùng sau khi đổi các tuỳ chọn trên (phụ đề, âm nền)')}
+      ${opt(openBtn(v, '5_dung', 'Mở thư mục video đã dựng'), '')}`), now(5));
+
+  // 6 Đăng: gói đăng YouTube
+  const dg = s.dang, tp = dg.thumb_prompts || [], seoXong = dg.mo_ta && dg.the;
+  const phD = v.phien.dang, phDRun = phD?.status === 'running';
+  let gb = '';
+  if (seoXong) {
+    gb += `<div class="goi"><div class="goi-h"><b>Tiêu đề</b>${chepBtn('tieu_de', v.tieu_de || '')}</div><div class="md one">${esc(v.tieu_de || '')}</div></div>
+      <div class="goi"><div class="goi-h"><b>Mô tả</b>${chepBtn('mo_ta', dg.mo_ta)}</div><div class="md" style="max-height:140px">${esc(dg.mo_ta)}</div></div>
+      <div class="goi"><div class="goi-h"><b>Thẻ</b>${chepBtn('the', dg.the)}</div><div class="md one">${esc(dg.the)}</div></div>`;
+  }
+  if (dg.thumbs.length) {
+    gb += `<div class="goi"><div class="goi-h"><b>Thumbnail</b><span class="meta">bấm ảnh để chọn ảnh dùng</span></div><div class="gallery">`
+      + dg.thumbs.map(t => `<figure class="${t === dg.thumb_chon ? 'chon' : ''}" onclick="chonThumb('${esc(t)}')"><img src="${base}6_dang/${esc(t)}">
+          <figcaption>${t === dg.thumb_chon ? '✓ Đang dùng' : 'Dùng ảnh này'}</figcaption></figure>`).join('') + '</div></div>';
+  } else if (tp.length) {
+    gb += `<div class="goi"><div class="goi-h"><b>Thumbnail</b><span class="meta">chưa có ảnh: chép prompt sang công cụ vẽ ảnh</span></div>`
+      + tp.map((t, i) => `<div class="goi-h" style="margin-top:6px">Phương án ${i + 1} ${chepBtn('tp' + i, t, 'Chép prompt')}</div>`).join('') + '</div>';
+  }
+  const ff = d[fk] ? `5_dung/${fk}.mp4` : null;
+  if (seoXong || ff) gb += `<div class="btns">${ff ? `<button onclick="api('POST','${U}/mo',{sub:'${ff}',chon:true})">Mở file video trong Finder</button>` : ''}
+      <button class="${dg.ok ? '' : 'primary'}" onclick="togglePub()">${dg.ok ? 'Đánh dấu chưa đăng' : 'Đã đăng'}</button></div>`;
+  if (!seoXong || phDRun) gb += phienBox(phD, "startVideoClaude('dang', false)", 'Viết mô tả, thẻ, prompt thumbnail với Claude');
+  else gb += xemLai('dg_ph', phD, "startVideoClaude('dang', false)");
+  if (dg.thumbs.length && tp.length) gb += adv('dg_adv', 'Vẽ thêm thumbnail khác',
+    '<div class="note">Chép prompt dán vào công cụ vẽ ảnh, lưu ảnh vào thư mục thumbnail.</div>'
+    + tp.map((t, i) => opt(chepBtn('tpa' + i, t, `Chép prompt ${i + 1}`), esc([...t.matchAll(/"([^"]*[^\x00-\x7f][^"]*)"/g)].map(m => m[1]).join(' / ')))).join('')
+    + opt(openBtn(v, '6_dang/thumb', 'Mở thư mục thumbnail'), ''));
+  h += buoc(v, 6, dg.ok ? 'ok' : '', 'Đăng lên YouTube', dg.ok ? `đã đăng${dg.ngay_dang ? ' ' + dg.ngay_dang : ''}` : '', gb, now(6));
+
+  h += cleanupCard(v, dg.ok);
+  if (v.ghi_chu?.length) h += adv('gc', 'Ghi chú của video', `<div class="note">${v.ghi_chu.map(esc).join('<br>')}</div>`);
+  return h;
+}
+// phụ đề chạy theo khi nghe giọng đọc (để kiểm tra khớp)
+const SRT = {};
+async function chayPhuDe(a) {
+  const url = a.dataset.srt, box = document.getElementById('phude');
+  if (!SRT[url]) {
+    const txt = await (await fetch(url, { cache: 'no-store' })).text();
+    const t = x => { const [h, m, r] = x.split(':'); return +h * 3600 + +m * 60 + parseFloat(r.replace(',', '.')); };
+    SRT[url] = txt.replace(/\r/g, '').split(/\n\s*\n/).map(b => b.trim().split('\n'))
+      .filter(l => l.length >= 3 && l[1].includes('-->'))
+      .map(l => { const [s, e] = l[1].split('-->').map(x => t(x.trim())); return { s, e, text: l.slice(2).join(' ') }; });
+  }
+  const cues = SRT[url];
+  a.ontimeupdate = () => {
+    const c = cues.find(c => a.currentTime >= c.s && a.currentTime <= c.e);
+    if (box) box.textContent = c ? c.text : '';
+  };
+}
+async function chonThumb(t) { await api('POST', U() + '/thumb-chon', { path: t }); toast('Đã chọn thumbnail'); loadOverview(); }
+
+// ================================================================ GIAI ĐOẠN 2
+function md(t) {
+  return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/^#{1,4} (.+)$/gm, '<b>$1</b>');
+}
+// Khung trò chuyện với Claude. rec = phiên (đủ lượt) hoặc null; startJs = mã JS khi bấm bắt đầu.
+function phienBox(rec, startJs, startLabel = 'Chạy với Claude') {
+  if (!rec) return `<div class="btns"><button class="primary" onclick="${startJs}">${startLabel}</button></div>`;
+  const run = rec.status === 'running';
+  // ẩn lời nhắn tự động đầu phiên và các dòng thao tác công cụ; mặc định chỉ hiện 6 lượt gần nhất
+  let tt = rec.turns.slice(rec.turns[0]?.role === 'user' ? 1 : 0);
+  const full = S.full?.[rec.id], nTool = tt.filter(t => t.role === 'tool').length;
+  tt = tt.filter(t => t.role !== 'tool');
+  const an = full ? 0 : Math.max(0, tt.length - 6);
+  const turns = (an || nTool ? `<div class="tl"><button class="link" onclick="S.full['${rec.id}']=!S.full['${rec.id}'];veLai()">${full ? 'Thu gọn' : `Xem toàn bộ (${an} lượt cũ hơn, ${nTool} thao tác của Claude)`}</button></div>` : '')
+    + (full ? rec.turns : tt.slice(an)).map(t => t.role === 'user' ? `<div class="u">${md(t.text)}</div>`
+    : t.role === 'claude' ? `<div class="c">${md(t.text)}</div>`
+    : t.role === 'tool' ? `<div class="tl">› ${esc(t.text)}</div>` : `<div class="nt">⚠ ${esc(t.text)}</div>`).join('');
+  armedFns['newph_' + rec.id] = () => eval(startJs.replace('false)', 'true)'));
+  armedFns['stopph_' + rec.id] = async () => { await api('POST', `/api/phien/${rec.id}/dung`); loadOverview(); };
+  const opts = (!run && rec.options || []).map(n => `<button onclick="reply('${rec.id}','Chọn phương án ${n}.')">Chọn ${n}</button>`).join('');
+  return `<div class="ph-head"><span class="pill ${run ? 'run' : 'ok'}">${run ? '⏳ Claude đang làm…' : 'Claude chờ bạn trả lời'}</span>
+      <span class="meta">đã tốn ~$${(rec.cost || 0).toFixed(2)}</span></div>
+    <div class="chat">${turns}${run ? '<div class="tl">…</div>' : ''}</div>
+    ${run ? `<div class="btns">${abtn('stopph_' + rec.id, 'Dừng lượt này', 'Bấm lần nữa để dừng')}</div>` : `
+    <div class="btns">${opts}<button onclick="reply('${rec.id}','Đồng ý, làm tiếp.')">Đồng ý</button></div>
+    <textarea id="rep_${rec.id}" placeholder="Trả lời hoặc yêu cầu sửa… (Cmd+Enter để gửi)" oninput="S.drafts['${rec.id}']=this.value"
+      onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))reply('${rec.id}')">${esc(S.drafts[rec.id] || '')}</textarea>
+    <div class="btns"><button class="primary" onclick="reply('${rec.id}')">Gửi</button>
+      ${abtn('newph_' + rec.id, 'Bỏ phiên này, mở phiên mới', 'Bấm lần nữa: mở phiên mới (phiên cũ vẫn lưu)')}</div>`}`;
+}
+async function reply(pid, text) {
+  const el = document.getElementById('rep_' + pid);
+  text = text ?? (el ? el.value : '');
+  if (!text.trim()) return toast('Chưa nhập nội dung', true);
+  await api('POST', `/api/phien/${pid}/gui`, { text });
+  S.drafts[pid] = ''; force = true; await loadOverview(); force = false;
+}
+async function startVideoClaude(buoc, moi) {
+  await api('POST', `${U()}/claude/${buoc}`, { moi: !!moi }); force = true; await loadOverview(); force = false;
+}
+async function startChannelClaude(kenh, moi) {
+  await api('POST', `/api/channel/${kenh}/claude`, { moi: !!moi }); force = true; await loadOverview(); force = false;
+}
+
+// ---------------------------------------------------------------- kênh mới
+function kenhMoiView() {
+  const pid = S.sel.pid, rec = pid ? S.ph[pid] : null;
+  if (pid) return `<h2>Phân tích kênh mới</h2><div class="sub">${esc(rec?.title || '')}</div>
+    <div class="card">${rec ? phienBox(rec, "select('_kenh_moi')", 'Mở phiên mới') : 'Đang tải…'}
+    <div class="note">Khi Claude lưu hồ sơ vào channels/&lt;kênh&gt;/state.json, kênh mới sẽ hiện ở cột trái.</div></div>`;
+  return `<h2>Phân tích kênh mới</h2><div class="sub">Dán link kênh đối thủ. Claude chạy skill phan-tich-kenh và dừng ở mỗi bước để bạn duyệt.</div>
+    <div class="card"><h3>Link kênh YouTube</h3>
+      <input id="km_url" placeholder="https://www.youtube.com/@..." style="width:100%" oninput="S.drafts.km_url=this.value" value="${esc(S.drafts.km_url || '')}">
+      <h3 style="margin-top:12px">Ghi chú thêm (không bắt buộc)</h3>
+      <textarea id="km_note" placeholder="Ví dụ: tôi muốn nhắm thị trường Nhật" oninput="S.drafts.km_note=this.value">${esc(S.drafts.km_note || '')}</textarea>
+      <div class="btns"><button class="primary" onclick="startKenhMoi()">Bắt đầu phân tích</button></div>
+      <div class="note">Mỗi lượt Claude tốn khoảng $0,15–1 tuỳ lượng việc (đọc web, viết báo cáo).</div></div>`;
+}
+async function startKenhMoi() {
+  const r = await api('POST', '/api/kenh-moi', { url: document.getElementById('km_url').value, ghi_chu: document.getElementById('km_note').value });
+  S.drafts.km_url = S.drafts.km_note = ''; select('_kenh_moi', r.id);
+}
+
+// ---------------------------------------------------------------- trang kênh: Claude + đối thủ
+function channelExtra(c) {
+  const f = S.fmt[c.kenh] || {}, phs = (c.phien || []).map(r => S.ph[r.id] || r);
+  const phK = phs.find(r => r.buoc === 'kenh'), phR = phs.find(r => r.buoc === 'rea_soat');
+  const jr = (S.ov.jobs || []).filter(j => j.kind === 'rea' && j.kenh === c.kenh).sort((a, b) => b.started - a.started)[0];
+  armedFns['chot_' + c.kenh] = async () => { await api('POST', `/api/channel/${c.kenh}/format-hinh/chot`); toast('Đã chốt format-hinh.md'); loadOverview(); };
+  armedFns['stoprea_' + c.kenh] = async () => { await api('POST', `/api/jobs/${jr.id}/dung-lai`); loadOverview(); };
+  const dt = (f.doi_thu || []).map(v => `<tr>
+      <td>${v.storyboard ? `<a href="/c/${c.kenh}/${v.storyboard}" target="_blank"><img src="/c/${c.kenh}/${v.storyboard}" style="width:150px;border-radius:6px"></a>` : ''}</td>
+      <td>${v.url ? `<a href="${esc(v.url)}" target="_blank">${esc(v.title || v.id)}</a>` : esc(v.title || v.id)}
+        <div class="meta">${v.duration ? mins(v.duration) + ' phút · ' : ''}${v.views ? v.views.toLocaleString('vi-VN') + ' lượt xem' : ''}</div></td>
+      <td>${v.phan_tich ? '<span class="pill ok">đã phân tích</span>' : '<span class="pill warn">chưa xong</span>'}
+        ${v.tong_canh ? `<div class="meta">Claude soát ${v.da_soat}/${v.tong_canh} cảnh</div>` : ''}</td>
+      <td>${v.report ? `<a href="/c/${c.kenh}/${v.report}" target="_blank">Báo cáo</a>` : ''}</td></tr>`).join('');
+  const canXem = (f.can_xem || []).map(x => `<figure>${x.anh ? `<a href="/c/${c.kenh}/${esc(x.anh)}" target="_blank"><img src="/c/${c.kenh}/${esc(x.anh)}"></a>` : ''}
+      <figcaption><b>${esc(x.video)} · ${esc(x.shot)}</b> (${esc(x.time)})<br>${esc(x.ly_do)}</figcaption></figure>`).join('');
+  return `
+  <div class="card"><h3>Lập kênh với Claude</h3>
+    <div class="meta">Tiếp tục các bước của phan-tich-kenh: tên, thẻ kênh, logo, 10 video, học kịch bản mẫu, quy tắc.
+      Logo: Claude chỉ in prompt (lưu ở <code>logo/promt/logo.txt</code>) để bạn vẽ ở công cụ khác, rồi đi tiếp bước sau.</div>
+    ${phienBox(phK ? S.ph[phK.id] || phK : null, `startChannelClaude('${c.kenh}', false)`, 'Tiếp tục lập kênh với Claude')}</div>
+
+  <div class="card"><h3>Mổ xẻ video đối thủ (rea-video)</h3>
+    <div class="meta">Chạy một lần cho kênh, với 2–3 video nổi trội nhất. Tải video → rea-video phân tích → Claude soát (mức chuẩn) → bạn chốt <code>format-hinh.md</code>.</div>
+    ${dt ? `<table style="margin-top:8px">${dt}</table>` : ''}
+    <textarea id="rea_urls" style="margin-top:10px" placeholder="Mỗi dòng một link video YouTube (tối đa 5)" oninput="S.drafts.rea_urls=this.value">${esc(S.drafts.rea_urls || '')}</textarea>
+    <div class="btns">
+      <label class="meta">Đọc chữ trên hình: <select id="rea_ocr"><option value="ja">Nhật</option><option value="ko">Hàn</option><option value="zh">Trung</option><option value="">Tắt</option></select></label>
+      <label class="meta"><input type="checkbox" id="rea_soat" checked> Claude tự soát khi xong</label>
+      <button class="primary" ${jr?.status === 'running' ? 'disabled' : ''} onclick="startRea('${c.kenh}')">Tải & phân tích</button>
+      ${jr?.status === 'running' ? abtn('stoprea_' + c.kenh, 'Dừng', 'Bấm lần nữa để dừng') : ''}
+      ${(f.doi_thu || []).some(v => v.co_review) && !phR ? `<button onclick="startReaReview('${c.kenh}')">Cho Claude soát</button>` : ''}
+    </div>
+    ${jobBox(jr)}
+    ${jr?.status === 'running' && jr.log?.length ? `<div class="log">${esc(jr.log.slice(-10).join('\n'))}</div>` : ''}
+    <div class="note">Mỗi video dài ~25 phút mất khoảng 15–30 phút phân tích trên máy, không tốn tiền. Lượt Claude soát tốn token, chỉ chạy một lần.</div>
+    ${phR ? `<h3 style="margin-top:14px">Claude soát kết quả</h3>${phienBox(S.ph[phR.id] || phR, `startReaReview('${c.kenh}')`)}` : ''}
+    ${canXem ? `<h3 style="margin-top:14px">Cảnh Claude chưa chắc, bạn xem giúp</h3><div class="gallery">${canXem}</div>` : ''}
+    ${f.nhap ? `<h3 style="margin-top:14px">Bản nháp format-hinh</h3><div class="md">${md(f.nhap)}</div>
+       <div class="btns">${abtn('chot_' + c.kenh, 'Chốt format', 'Bấm lần nữa để chốt (bản cũ được cất lại)', null, 'primary')}</div>
+       <div class="note">Muốn sửa: nhắn cho Claude ở khung trên, hoặc sửa thẳng file <code>channels/${c.kenh}/format-hinh.nhap.md</code>.</div>` : ''}
+    ${f.chot ? `<h3 style="margin-top:14px">format-hinh.md (đã chốt, dùng cho mọi video)</h3><div class="md">${md(f.chot)}</div>` : ''}
+  </div>`;
+}
+async function startRea(kenh) {
+  const urls = document.getElementById('rea_urls').value.split('\n').map(x => x.trim()).filter(Boolean);
+  await api('POST', `/api/channel/${kenh}/doi-thu`, { urls, ocr: document.getElementById('rea_ocr').value, tu_soat: document.getElementById('rea_soat').checked });
+  S.drafts.rea_urls = ''; toast('Bắt đầu tải và phân tích'); force = true; await loadOverview(); force = false;
+}
+async function startReaReview(kenh) {
+  await api('POST', `/api/channel/${kenh}/doi-thu/soat`); force = true; await loadOverview(); force = false;
+}
+
+// ---------------------------------------------------------------- dọn ổ đĩa
+function cleanupCard(v, daDang) {
+  const items = v.don_dep || [];
+  if (!items.length) return '';
+  if (!('dd' in S.adv)) S.adv.dd = !!daDang;   // đã đăng: mở sẵn gợi ý dọn ổ đĩa
+  const tong = items.filter(x => x.allowed).reduce((a, x) => a + x.size, 0);
+  if (!S.adv.dd) return `<div class="adv"><button class="link" onclick="moAdv('dd')">▸ Dọn ổ đĩa (có thể dọn ${mb(tong)})</button></div>`;
+  const total = items.filter(x => x.allowed).reduce((a, x) => a + x.size, 0);
+  armedFns.cleanup = async () => {
+    const keys = [...document.querySelectorAll('input[data-dd]:checked')].map(x => x.dataset.dd);
+    if (!keys.length) return toast('Chưa chọn mục nào', true);
+    const r = await api('POST', `${U()}/don-dep`, { keys });
+    toast(`Đã chuyển ${r.moved.length} mục vào Thùng rác (${mb(r.freed)}). Muốn lấy lại: mở Thùng rác.`); loadOverview();
+  };
+  return `<div class="card"><h3>Dọn ổ đĩa <button class="link" style="float:right" onclick="moAdv('dd')">Thu gọn ▴</button></h3>
+    <table>${items.map(x => `<tr><td><input type="checkbox" data-dd="${x.key}" ${x.allowed ? '' : 'disabled'}></td>
+      <td>${esc(x.label)}<div class="meta"><code>${esc(x.path)}</code>${x.why ? ' · ' + esc(x.why) : ''}</div></td><td>${mb(x.size)}</td></tr>`).join('')}</table>
+    <div class="btns">${abtn('cleanup', 'Chuyển mục đã chọn vào Thùng rác', 'Bấm lần nữa để chuyển vào Thùng rác')}</div>
+    <div class="note">Có thể dọn tối đa ${mb(total)}. File được chuyển vào Thùng rác của macOS, chưa xoá hẳn.</div></div>`;
+}
+
+// ================================================================ GIAI ĐOẠN 3: bảng tổng + hàng đợi
+// ---------------------------------------------------------------- nhiều kênh: màu, việc tiếp theo
+const mauKenh = k => `hsl(${[...k].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7)} 42% 42%)`;
+function avatar(c, cls = 'av') {
+  return c.logo ? `<img class="${cls}" src="/c/${c.kenh}/${c.logo}">`
+    : `<span class="${cls}" style="background:${mauKenh(c.kenh)}">${esc([...(c.ten || c.kenh)][0])}</span>`;
+}
+const chip = c => `<span class="chip"><i style="background:${mauKenh(c.kenh)}"></i>${esc(c.ten)}</span>`;
+const KIND_VI = { giong: 'Giọng đọc', dung: 'Dựng', rea: 'Mổ xẻ đối thủ', thumb: 'Ảnh' };
+// Việc tiếp theo của một video: nhom = ai phải làm (máy hay bạn) và làm gì
+function viecVideo(v) {
+  const s = v.s, j = (v.viec || [])[0];
+  if (v.claude === 'chay') return { nhom: 'may', t: 'Claude đang làm' };
+  if (v.claude === 'hoi') return { nhom: 'hoi', t: 'Claude đang hỏi bạn' };
+  if (j) return { nhom: 'may', t: `${KIND_VI[j.kind] || j.kind}: ${j.status === 'queued' ? 'đang chờ lượt' : 'đang chạy' + (j.progress != null ? ' ' + Math.round(j.progress * 100) + '%' : '')}` };
+  if (!s.kich_ban) return { nhom: 'kich_ban', t: 'Viết kịch bản' };
+  if (!s.giong) return { nhom: 'giong', t: 'Tạo giọng đọc' };
+  if (!s.prompt) return { nhom: 'prompt', t: 'Làm prompt' };
+  if (!s.clip_ok) return { nhom: 'muse', t: 'Chạy Muse · ' + (s.clip !== '-' ? 'clip ' + s.clip : 'chưa có clip') };
+  if (!s.dung) return v.tu_dung ? { nhom: 'may', t: 'Sắp tự dựng' } : { nhom: 'dung', t: 'Dựng video' };
+  if (!s.dang) return { nhom: 'dang', t: 'Đăng lên YouTube' };
+  return { nhom: 'xong', t: 'Đã đăng' + (v.ngay_dang ? ' ' + v.ngay_dang.slice(5).split('-').reverse().join('/') : '') };
+}
+const NHOM = [
+  ['hoi', 'Claude đang hỏi bạn', 'Mở ra trả lời để Claude làm tiếp.'],
+  ['kenh', 'Việc của kênh', 'Kênh chưa xong phần lập kênh hoặc chưa chọn giọng thì chưa tạo video được.'],
+  ['dang', 'Sẵn sàng đăng', 'Video đã dựng xong: chép tiêu đề, mô tả, thẻ, chọn thumbnail rồi đăng.'],
+  ['muse', 'Cần chạy Muse', 'Prompt đã sẵn trong Muse: mở Muse và bấm "Chạy tất cả các tab".'],
+  ['prompt', 'Cần làm prompt', 'Mở video, bấm làm prompt với Claude và chọn style.'],
+  ['kich_ban', 'Cần viết kịch bản', 'Mở video, bấm viết kịch bản với Claude.'],
+  ['giong', 'Cần tạo giọng đọc', 'Máy tự đọc bằng giọng của kênh, bạn chỉ cần bấm.'],
+  ['dung', 'Cần dựng', 'Clip đã đủ, bấm dựng (tự dựng đang tắt).'],
+];
+function viecKenh(c) {
+  if (c.claude === 'hoi') return 'Claude đang hỏi bạn (lập kênh)';
+  if (c.stage && c.stage !== 'PRODUCTION') return 'Đang lập kênh · bước ' + c.stage;
+  if (!c.giong?.voice) return 'Chưa chọn giọng đọc';
+  return null;
+}
+function tomTatKenh(c) {
+  const vk = viecKenh(c);
+  if (vk) return { t: vk, warn: true };
+  const lam = c.videos.filter(v => !v.s.dang).length, dang = c.videos.length - lam;
+  return { t: c.videos.length ? `${lam} đang làm · ${dang} đã đăng` : 'Chưa có video', warn: false };
+}
+function soCanBan(c) { return c.videos.filter(v => !['may', 'xong'].includes(viecVideo(v).nhom)).length + (viecKenh(c) ? 1 : 0); }
+const kmHoi = () => (S.ov?.kenh_moi || []).filter(r => r.status !== 'running' && (r.options || []).length);
+function kenhBan(c) { return c.claude === 'chay' || c.videos.some(v => v.busy || v.claude === 'chay'); }
+
+// ---------------------------------------------------------------- thanh bên
+S.q = ''; S.mk = JSON.parse(localStorage.getItem('moKenh') || '{}'); S.mdd = {};
+function moKenh(k, ev) { ev.stopPropagation(); S.mk[k] = !moRong(k); localStorage.setItem('moKenh', JSON.stringify(S.mk)); renderSide(); }
+const moRong = k => (k in S.mk) ? S.mk[k] : (S.sel?.kenh === k);
+function timKenh(q) { S.q = q.trim().toLowerCase(); renderSide(); }
+function renderSide() {
+  const ov = S.ov; if (!ov) return;
+  const sel = S.sel || {}, km = sel.kenhMoi;
+  const can = ov.channels.reduce((a, c) => a + soCanBan(c), 0) + kmHoi().length;
+  const chay = running().length + (ov.claude_chay?.length || 0), cho = ov.hang_doi || 0;
+  let nav = `<div class="nav-i ${sel.tong ? 'sel' : ''}" onclick="select('_tong')">▦ Bảng tổng${can ? `<span class="bd can" title="việc cần bạn">${can}</span>` : ''}</div>
+    <div class="nav-i ${sel.hangDoi ? 'sel' : ''}" onclick="select('_hang_doi')">☰ Hàng đợi${chay + cho ? `<span class="bd run" title="${chay} đang chạy · ${cho} đang chờ">${chay + cho}</span>` : ''}</div>
+    <div class="nav-i ${km && !sel.pid ? 'sel' : ''}" onclick="select('_kenh_moi')">＋ Phân tích kênh mới</div>`;
+  if (km) nav += (ov.kenh_moi || []).slice(0, 8).map(r => `<div class="vid sub2 ${sel.pid === r.id ? 'sel' : ''}" onclick="select('_kenh_moi','${r.id}')">
+      <div class="t">${r.status === 'running' ? '⏳ ' : ''}${esc(r.title.replace('Kênh mới · ', ''))}</div></div>`).join('');
+  const sn = document.getElementById('sideNav'); if (sn.innerHTML !== nav) sn.innerHTML = nav;
+  document.getElementById('sideSoKenh').textContent = `Kênh (${ov.channels.length})`;
+
+  const q = S.q, ds = ov.channels.filter(c => !q || [c.ten, c.handle, c.kenh, c.meaning_vi].some(x => (x || '').toLowerCase().includes(q)));
+  let h = '';
+  for (const c of ds) {
+    const mo = moRong(c.kenh) || !!q && ds.length === 1, tt = tomTatKenh(c), n = soCanBan(c);
+    const selC = sel.kenh === c.kenh && !sel.ma;
+    h += `<div class="kn ${selC ? 'sel' : ''}" style="border-left-color:${mauKenh(c.kenh)}" onclick="select('${c.kenh}')">
+      ${avatar(c)}<div class="kn-t"><div class="ten">${esc(c.ten)}</div><small class="${tt.warn ? 'warn' : ''}">${esc(tt.t)}</small></div>
+      <div class="kn-r">${kenhBan(c) ? '<span class="ld" title="máy đang làm"></span>' : ''}${n ? `<span class="bd can" title="việc cần bạn">${n}</span>` : ''}
+        <button class="chev" onclick="moKenh('${c.kenh}', event)" title="${mo ? 'Thu gọn' : 'Xem video'}">${mo ? '▾' : '▸'}</button></div></div>`;
+    if (!mo) continue;
+    const lam = c.videos.filter(v => !v.s.dang), xong = c.videos.filter(v => v.s.dang);
+    const vrow = v => { const st = stepState(v.s), sv = sel.ma === v.ma, vv = viecVideo(v);
+      return `<div class="vid ${sv ? 'sel' : ''}" onclick="select('${c.kenh}','${v.ma}')">
+        <div class="t">${vv.nhom === 'may' ? '⏳ ' : vv.nhom === 'hoi' ? '💬 ' : ''}${esc(v.so)} · ${esc(v.tieu_de || v.ma)}</div>
+        <div class="dots">${st.map((x, i) => `<span class="dot ${x}" title="${STEP_NAMES[i]}"></span>`).join('')}<span class="vt">${esc(vv.t)}</span></div></div>`; };
+    h += `<div class="kv-list">${lam.map(vrow).join('')}
+      ${xong.length ? `<div class="newv muted" onclick="S.mdd['${c.kenh}']=!S.mdd['${c.kenh}'];renderSide()">${S.mdd[c.kenh] ? '▾' : '▸'} Đã đăng (${xong.length})</div>${S.mdd[c.kenh] ? xong.map(vrow).join('') : ''}` : ''}
+      <div class="newv" onclick="select('${c.kenh}')">＋ Video mới</div></div>`;
+  }
+  if (!ds.length) h = `<div class="meta" style="padding:8px 10px">${ov.channels.length ? 'Không có kênh nào khớp.' : 'Chưa có kênh nào.'}</div>`;
+  const sl = document.getElementById('sideList'); if (sl.innerHTML !== h) sl.innerHTML = h;
+}
+
+// ---------------------------------------------------------------- bảng tổng
+S.f = S.f || { kenh: '', tt: 'lam' };
+S.nhomItems = {};
+function tongView() {
+  const ov = S.ov, rows = [];
+  for (const c of ov.channels) for (const v of c.videos) rows.push({ c, v, key: c.kenh + '/' + v.ma, vv: viecVideo(v) });
+  // việc cần bạn, theo nhóm
+  const nhom = {};
+  for (const c of ov.channels) { const vk = viecKenh(c); if (vk) (nhom.kenh = nhom.kenh || []).push({ c, t: vk, key: c.kenh }); }
+  for (const r of rows) if (!['may', 'xong'].includes(r.vv.nhom)) (nhom[r.vv.nhom] = nhom[r.vv.nhom] || []).push(r);
+  for (const r of kmHoi()) (nhom.hoi = nhom.hoi || []).unshift({ km: r, key: r.id });
+  const nCan = Object.values(nhom).reduce((a, x) => a + x.length, 0);
+  const may = rows.filter(r => r.vv.nhom === 'may');
+  const tuan = Date.now() - 7 * 864e5, dangTuan = rows.filter(r => r.v.ngay_dang && new Date(r.v.ngay_dang) >= tuan).length;
+  const chay = running().length + (ov.claude_chay?.length || 0);
+  const tiles = `<div class="tiles">
+    <div class="tile link" onclick="select('_hang_doi')"><b>${chay}</b><span>máy đang chạy${ov.hang_doi ? ` · ${ov.hang_doi} chờ` : ''}</span></div>
+    <div class="tile"><b>${rows.filter(r => !r.v.s.dang).length}</b><span>video đang làm</span></div>
+    <div class="tile"><b>${dangTuan}</b><span>đăng trong 7 ngày</span></div>
+    <div class="tile"><b>${ov.channels.length}</b><span>kênh</span></div></div>`;
+
+  const viecRow = (r, g) => r.km
+    ? `<div class="todo"><span class="chip"><i style="background:var(--muted)"></i>Kênh mới</span><span class="tt">${esc(r.km.title.replace('Kênh mới · ', ''))}</span><button onclick="select('_kenh_moi','${r.km.id}')">Trả lời</button></div>`
+    : g === 'kenh'
+    ? `<div class="todo">${chip(r.c)}<span class="tt">${esc(r.t)}</span><button onclick="select('${r.c.kenh}')">Mở kênh</button></div>`
+    : `<div class="todo">${chip(r.c)}<a href="#" class="tt" onclick="select('${r.c.kenh}','${r.v.ma}');return false">${esc(r.v.so)} · ${esc(r.v.tieu_de || r.v.ma)}</a>
+        <span class="meta">${esc(r.vv.t)}</span>
+        ${g === 'muse' ? `<button onclick="moMuse('clip','${r.c.kenh}','${r.v.ma}')">Mở Muse</button>` : ''}
+        <button onclick="select('${r.c.kenh}','${r.v.ma}')">Mở</button></div>`;
+  const nhomHtml = NHOM.filter(([g]) => nhom[g]).map(([g, ten, goiY]) => {
+    const ds = nhom[g]; S.nhomItems[g] = ds.map(r => r.key);
+    const bulk = g === 'giong' ? `<button class="primary" onclick="hangLoatNhom('giong')">Tạo giọng cho cả ${ds.length} video</button>`
+      : g === 'dung' ? `<button class="primary" onclick="hangLoatNhom('dung')">Dựng cả ${ds.length} video</button>` : '';
+    return `<div class="tg"><div class="tg-h"><b>${ten}</b><span class="bd">${ds.length}</span><span class="meta">${goiY}</span><span class="sp"></span>${bulk}</div>
+      ${ds.map(r => viecRow(r, g)).join('')}</div>`;
+  }).join('');
+  // gợi ý video mới: kênh đang sản xuất, có giọng, còn video trong danh sách chưa tạo
+  const goiY = ov.channels.filter(c => !viecKenh(c) && !c.videos.some(v => !v.s.kich_ban)).map(c => ({ c, p: c.plan.find(p => !p.co_thu_muc) })).filter(x => x.p);
+  const viec = `<div class="card"><h3>Việc cần bạn${nCan ? '' : ' · không có'}</h3>
+    ${nhomHtml || '<div class="meta">Mọi thứ đang ổn: máy đang tự làm hoặc mọi video đã đăng.</div>'}
+    ${goiY.length ? `<div class="tg"><div class="tg-h"><b>Có thể bắt đầu video tiếp theo</b><span class="meta">Kênh không còn video nào chờ kịch bản.</span></div>
+      ${goiY.map(({ c, p }) => `<div class="todo">${chip(c)}<span class="tt">${esc(p.so)} · ${esc(p.tieu_de)}</span><button onclick="select('${c.kenh}')">Tạo ở trang kênh</button></div>`).join('')}</div>` : ''}
+    ${may.length ? `<div class="tg"><div class="tg-h"><b>Máy đang tự làm</b><span class="bd">${may.length}</span><span class="meta">Không cần bạn làm gì, xem chi tiết ở Hàng đợi.</span></div>
+      ${may.map(r => `<div class="todo">${chip(r.c)}<a href="#" class="tt" onclick="select('${r.c.kenh}','${r.v.ma}');return false">${esc(r.v.so)} · ${esc(r.v.tieu_de || r.v.ma)}</a><span class="pill run">${esc(r.vv.t)}</span></div>`).join('')}</div>` : ''}
+  </div>`;
+
+  // thẻ kênh
+  const BUOC6 = ['kich_ban', 'giong', 'prompt', 'muse', 'dung', 'dang'];
+  const kenhCards = ov.channels.map(c => {
+    const tt = tomTatKenh(c), dem = BUOC6.map(() => 0);
+    for (const v of c.videos) { const s = v.s, i = !s.kich_ban ? 0 : !s.giong ? 1 : !s.prompt ? 2 : !s.clip_ok ? 3 : !s.dung ? 4 : !s.dang ? 5 : -1; if (i >= 0) dem[i]++; }
+    const tong = c.plan.length || c.videos.length, daDang = c.videos.filter(v => v.s.dang).length;
+    return `<div class="kcard" style="border-top-color:${mauKenh(c.kenh)}" onclick="select('${c.kenh}')">
+      <div class="kc-h">${avatar(c)}<div><div class="ten">${esc(c.ten)}</div><div class="meta">${esc(c.handle || c.kenh)} · ${esc(c.market || '?')}</div></div></div>
+      <div class="${tt.warn ? 'warn-t' : 'meta'}" style="margin-top:6px">${esc(tt.t)}</div>
+      <div class="pipe">${STEP_NAMES.map((n, i) => `<div class="${dem[i] ? 'co' : ''}" title="${dem[i]} video đang ở bước ${n}"><b>${dem[i] || '·'}</b>${['Viết', 'Giọng', 'Prompt', 'Clip', 'Dựng', 'Đăng'][i]}</div>`).join('')}</div>
+      <div class="bar"><i style="width:${tong ? Math.round(daDang / tong * 100) : 0}%"></i></div>
+      <div class="meta">Đã đăng ${daDang}/${tong} video trong kế hoạch</div></div>`;
+  }).join('');
+
+  // bảng mọi video có lọc
+  const f = S.f;
+  const loc = rows.filter(r => (!f.kenh || r.c.kenh === f.kenh) && (f.tt === 'tat_ca' || (f.tt === 'lam' ? !r.v.s.dang : r.v.s.dang)));
+  const keys = loc.map(r => r.key), n = [...S.chon].filter(k => keys.includes(k)).length;
+  const head = `<tr><th><input type="checkbox" ${loc.length && loc.every(r => S.chon.has(r.key)) ? 'checked' : ''} onchange="chonTatCa(this.checked)"></th>
+    <th>Kênh</th><th>Video</th><th>6 bước</th><th>Tiếp theo</th></tr>`;
+  const body = loc.map(({ c, v, key, vv }) => `<tr><td><input type="checkbox" ${S.chon.has(key) ? 'checked' : ''} onchange="chon('${key}', this.checked)"></td>
+      <td>${chip(c)}</td>
+      <td><a href="#" onclick="select('${c.kenh}','${v.ma}');return false">${esc(v.so)} · ${esc(v.tieu_de || v.ma)}</a></td>
+      <td><div class="dots">${stepState(v.s).map((x, i) => `<span class="dot ${x}" title="${STEP_NAMES[i]}"></span>`).join('')}</div></td>
+      <td>${vv.nhom === 'may' ? `<span class="pill run">${esc(vv.t)}</span>` : vv.nhom === 'xong' ? `<span class="meta">${esc(vv.t)}</span>` : esc(vv.t)}</td></tr>`).join('');
+  const bang = `<div class="card"><h3>Tất cả video</h3>
+    <div class="filt"><select onchange="S.f.kenh=this.value;this.blur();veLai()"><option value="">Mọi kênh</option>${ov.channels.map(c => `<option value="${c.kenh}" ${f.kenh === c.kenh ? 'selected' : ''}>${esc(c.ten)}</option>`).join('')}</select>
+      ${[['lam', 'Đang làm'], ['da_dang', 'Đã đăng'], ['tat_ca', 'Tất cả']].map(([k, l]) => `<button class="${f.tt === k ? 'on' : ''}" onclick="S.f.tt='${k}';veLai()">${l}</button>`).join('')}
+      <span class="meta">${loc.length} video</span></div>
+    <table>${head}${body || '<tr><td colspan=5 class="meta">Không có video nào.</td></tr>'}</table>
+    <div class="btns"><span class="meta" style="align-self:center">Đã chọn ${n}:</span>
+      <button ${n ? '' : 'disabled'} onclick="hangLoat('giong')">Tạo giọng đọc</button>
+      <button ${n ? '' : 'disabled'} onclick="hangLoat('gui-muse')">Gửi prompt sang Muse</button>
+      <button ${n ? '' : 'disabled'} onclick="hangLoat('dung')">Dựng video</button></div>
+    <div class="note">Video chưa đủ điều kiện sẽ được bỏ qua và báo lý do.</div>
+    ${S.kq ? `<div class="md">${S.kq.map(r => `${r.ok ? '✅' : '⏭'} ${esc(r.ma)}: ${esc(r.msg)}`).join('\n')}</div>` : ''}</div>`;
+
+  return `<h2>Bảng tổng</h2><div class="sub">Tình hình mọi kênh và mọi video.</div>
+    ${tiles}
+    <h3 class="sec">Kênh</h3><div class="kgrid">${kenhCards || '<div class="meta">Chưa có kênh nào. Bấm “Phân tích kênh mới”.</div>'}</div>
+    ${bang}`;
+}
+function chon(key, on) { on ? S.chon.add(key) : S.chon.delete(key); veLai(); }
+function chonTatCa(on) {
+  const f = S.f;
+  for (const c of S.ov.channels) for (const v of c.videos)
+    if ((!f.kenh || c.kenh === f.kenh) && (f.tt === 'tat_ca' || (f.tt === 'lam' ? !v.s.dang : v.s.dang))) on ? S.chon.add(c.kenh + '/' + v.ma) : S.chon.delete(c.kenh + '/' + v.ma);
+  veLai();
+}
+async function hangLoat(action, keys) {
+  const items = (keys || [...S.chon]).map(k => { const [kenh, ma] = k.split('/'); return { kenh, ma }; });
+  S.kq = await api('POST', '/api/hang-loat', { action, items });   // mỗi video dựng theo lựa chọn phụ đề của nó
+  toast(`${S.kq.filter(r => r.ok).length}/${S.kq.length} video đã nhận việc`); force = true; await loadOverview(); force = false;
+}
+function hangLoatNhom(g) { hangLoat(g, S.nhomItems[g] || []); }
+
+// ---------------------------------------------------------------- hàng đợi
+const LAN_VI = { giong: 'Giọng đọc', nang: 'Dựng video & mổ xẻ đối thủ', anh: 'Ảnh' };
+const gio = t => t ? new Date(t * 1000).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+const phut = s => s < 60 ? `${Math.round(s)} giây` : s < 3600 ? `${Math.round(s / 60)} phút` : `${(s / 3600).toFixed(1)} giờ`;
+S.qk = '';
+function hangDoiView() {
+  const ov = S.ov, hd = S.hd || { dang: [], xong: [], lanes: {} };
+  const kc = k => ov.channels.find(c => c.kenh === k) || { kenh: k || '?', ten: k || '?' };
+  const hop = j => !S.qk || j.kenh === S.qk;
+  const dang = hd.dang.filter(hop), xong = hd.xong.filter(hop);
+  const chay = dang.filter(j => j.status === 'running'), cho = dang.filter(j => j.status === 'queued');
+  const loi = xong.filter(j => j.status === 'error'), ok = xong.filter(j => j.status !== 'error');
+  for (const j of dang) armedFns['huy_' + j.id] = async () => { await api('POST', `/api/jobs/${j.id}/dung-lai`); loadOverview(); };
+  const moV = j => j.ma ? `<button onclick="select('${j.kenh}','${j.ma}')">Mở video</button>` : j.kenh ? `<button onclick="select('${j.kenh}')">Mở kênh</button>` : '';
+  const ten = j => esc((j.label || '').split(' · ')[0]) + (j.ma ? ` · <span class="meta">${esc(j.ma)}</span>` : '');
+  const kenhCo = [...new Set(hd.dang.concat(hd.xong).map(j => j.kenh).filter(Boolean))];
+  const loc = kenhCo.length > 1 ? `<div class="filt"><button class="${S.qk ? '' : 'on'}" onclick="S.qk='';veLai()">Mọi kênh</button>
+    ${kenhCo.map(k => `<button class="${S.qk === k ? 'on' : ''}" onclick="S.qk='${k}';veLai()">${esc(kc(k).ten)}</button>`).join('')}</div>` : '';
+
+  const runCards = chay.map(j => `<div class="qj">
+      <div class="qj-h">${chip(kc(j.kenh))}<b>${ten(j)}</b><span class="sp"></span><span class="meta">chạy ${phut(Date.now() / 1000 - j.started)}</span>${moV(j)}${abtn('huy_' + j.id, 'Dừng', 'Bấm lần nữa để dừng')}</div>
+      <div class="bar run"><i style="width:${j.progress != null ? Math.round(j.progress * 100) : 3}%"></i></div>
+      <div class="meta">${j.progress != null ? Math.round(j.progress * 100) + '% · ' : ''}${esc(j.msg || '')}</div></div>`).join('');
+  const lanes = Object.keys(hd.lanes || {}).filter(l => l !== 'anh' || dang.some(j => j.lane === l));
+  const choHtml = lanes.map(l => {
+    const ds = cho.filter(j => j.lane === l), sc = chay.filter(j => j.lane === l).length;
+    return `<div class="tg"><div class="tg-h"><b>${LAN_VI[l] || l}</b><span class="meta">chạy ${hd.lanes[l]} việc cùng lúc · đang chạy ${sc} · chờ ${ds.length}</span></div>
+      ${ds.map((j, i) => `<div class="todo"><span class="stt">${i + 1}</span>${chip(kc(j.kenh))}<span class="tt">${ten(j)}</span><span class="meta">xếp lúc ${gio(j.created)}</span>${abtn('huy_' + j.id, 'Huỷ', 'Bấm lần nữa để huỷ')}</div>`).join('') || '<div class="meta" style="padding:4px 0">Không có việc chờ.</div>'}</div>`;
+  }).join('');
+  const cl = ov.claude_chay || [];
+  return `<h2>Hàng đợi</h2><div class="sub">Việc máy đang làm và sắp làm, của mọi kênh. Tắt xưởng mở lại vẫn chạy tiếp; xong việc có thông báo góc màn hình.</div>
+    ${loc}
+    <div class="card"><h3>Đang chạy (${chay.length + cl.length})</h3>
+      ${runCards}${cl.map(t => `<div class="qj"><div class="qj-h"><span class="pill run">Claude</span><b>${esc(t)}</b></div></div>`).join('')}
+      ${chay.length + cl.length ? '' : '<div class="meta">Máy đang rảnh.</div>'}</div>
+    <div class="card"><h3>Đang chờ (${cho.length})</h3>${cho.length || chay.length ? choHtml : '<div class="meta">Không có việc chờ. Giọng đọc chạy 2 bài cùng lúc; dựng video và mổ xẻ đối thủ chạy lần lượt từng việc.</div>'}</div>
+    ${loi.length ? `<div class="card nhan-bad"><h3>Lỗi cần xem (${loi.length})</h3>${loi.map(j => `<div class="todo">${chip(kc(j.kenh))}<span class="tt">${ten(j)}<div class="err">${esc((j.error || j.msg || '').split('\n').filter(Boolean).pop() || '')}</div></span><span class="meta">${gio(j.finished)}</span>${moV(j)}</div>`).join('')}</div>` : ''}
+    <div class="card"><h3>Vừa xong</h3>${ok.map(j => `<div class="todo">${chip(kc(j.kenh))}<span class="tt">${ten(j)}</span>
+        <span class="pill ${j.status === 'done' ? 'ok' : ''}">${{ done: 'xong', stopped: 'đã dừng', cancelled: 'đã huỷ' }[j.status] || j.status}</span><span class="meta">${gio(j.finished)}</span>${moV(j)}</div>`).join('') || '<div class="meta">Chưa có việc nào xong từ lúc mở xưởng.</div>'}</div>`;
+}
+async function setAuto(bat) { await api('POST', `${U()}/tu-dung`, { bat }); toast(bat ? 'Đã bật tự dựng' : 'Đã tắt tự dựng'); loadOverview(); }
+
+const U = () => `/api/video/${S.sel.kenh}/${S.sel.ma}`;
+async function startTTS() { await api('POST', U() + '/giong', { force: false }); toast('Đã gửi kịch bản đi đọc'); loadOverview(); }
+async function sendMuse() { const r = await api('POST', U() + '/gui-muse', { force: false }); toast(r.msg); loadOverview(); }
+async function setSubs(subs) { await api('POST', `${U()}/tu-dung`, { subs }); toast(subs ? 'Dựng bản có phụ đề' : 'Dựng bản không phụ đề'); force = true; await loadOverview(); force = false; }
+async function setAmNen() {
+  const r = await api('POST', U() + '/am-nen', { bat: document.getElementById('amnen_bat').checked,
+    muc: parseFloat(document.getElementById('amnen_muc').value), ca_kenh: document.getElementById('amnen_kenh').checked });
+  toast(r.msg); force = true; await loadOverview(); force = false;
+}
+async function startRender() { await api('POST', U() + '/dung'); toast('Bắt đầu dựng (có phụ đề)'); loadOverview(); }
+async function moMuse(loai, kenh, ma) { const r = await api('POST', '/api/mo-app/muse', { loai, kenh: kenh || S.sel?.kenh, ma: ma ?? S.sel?.ma }); toast(r.msg); }
+async function chepPrompt(i) { await navigator.clipboard.writeText(S.video.steps.dang.thumb_prompts[i]); toast('Đã chép prompt phương án ' + (i + 1)); }
+async function veThumb(thu) {
+  const t = await fetch(U() + '/ve-thumb', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ thu }) });
+  if (t.status === 404 || t.status === 405) { toast('Server web đang chạy bản cũ: tắt web (Ctrl+C) rồi chạy lại "uv run python app/server.py" để dùng nút Vẽ thumbnail', true); return; }
+  let r = null; try { r = await t.json(); } catch {}
+  if (!t.ok) { toast((r && r.detail) || `Lỗi ${t.status}`, true); return; }
+  toast(thu ? 'Đã xếp hàng vẽ thử 1 thumbnail' : 'Đã xếp hàng vẽ thumbnail'); loadOverview(); }
+async function togglePub() { await api('POST', U() + '/dang'); loadOverview(); }
+
+
+(async () => {
+  const [k, m] = decodeURIComponent(location.hash.slice(1)).split('/');
+  if (k) S.sel = k === '_kenh_moi' ? { kenhMoi: true, pid: m || null } : k === '_tong' ? { tong: true } : k === '_hang_doi' ? { hangDoi: true } : { kenh: k, ma: m };
+  await loadOverview();
+  if (!S.sel) select('_tong');
+  schedule();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# --- Dữ liệu riêng của từng máy: KHÔNG đưa lên GitHub ---
+channels/*
+!channels/.gitkeep
+phien/*
+!phien/.gitkeep
+.env
+may.json
+.claude/skills/
+app/hang_doi.json
+app/ai33_giong/
+app/ai33_giong.json
+app/ai33_thu/
+*.log
+
+# --- Môi trường, rác hệ thống ---
+.venv/
+__pycache__/
+.DS_Store

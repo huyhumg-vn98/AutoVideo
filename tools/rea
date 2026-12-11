@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Gọi rea-video. Đường dẫn lấy từ may.json (tools/quet_may.py ghi theo từng máy).
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+REA="$(python3 -I -c 'import json,sys
+try: print(json.load(open(sys.argv[1])).get("rea_video") or "")
+except Exception: print("")' "$DIR/may.json")"
+[ -z "$REA" ] && REA="$HOME/tool revest video/rea-video"
+if [ ! -x "$REA/.venv/bin/rea-video" ]; then
+  echo "Chưa cài rea-video ở máy này. Chạy: python3 -I tools/quet_may.py" >&2; exit 1
+fi
+exec "$REA/.venv/bin/rea-video" "$@"

@@ -1,0 +1,13 @@
+{
+ "_ghi_chu": "Công cụ Claude được dùng khi chạy từ web xưởng (claude -p, chế độ acceptEdits). Không có rm. Thêm/bớt tại đây rồi chạy lại phiên.",
+ "allowed_tools": [
+  "Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill", "TodoWrite",
+  "Bash(python3:*)", "Bash(uv:*)", "Bash(uvx:*)", "Bash(ffmpeg:*)", "Bash(ffprobe:*)", "Bash(swift:*)",
+  "Bash(tools/rea:*)", "Bash(ls:*)", "Bash(find:*)", "Bash(mkdir:*)", "Bash(cp:*)", "Bash(mv:*)",
+  "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)", "Bash(cd:*)", "Bash(sips:*)"
+ ],
+ "add_dirs": [
+  "~/phan-tich-kenh", "~/director-skills-portable", "~/.claude/skills", "~/tool revest video/rea-video"
+ ],
+ "model": null
+}
