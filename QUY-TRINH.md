@@ -20,7 +20,7 @@ Trong bảng dưới, cột **Bạn** là việc bạn phải làm. Các việc 
 |---|---|---|
 | 1. Tạo video | Trang kênh → "Video mới" (số + tên ngắn) | Tạo sẵn thư mục, lô Muse đặt tên `<tên kênh> - Video <số>` (nhìn trong Muse là biết kênh nào, video mấy), âm nền clip 0.2, bật tự dựng |
 | 2. Kịch bản | Bấm "Viết kịch bản với Claude", duyệt dàn ý, rồi duyệt bản viết | Claude viết theo quy tắc kênh và kiểm số ký tự |
-| 3. Giọng đọc | (không phải làm gì) | Kịch bản xong khoảng 3 phút là **tự tạo giọng** (khoảng 3.000đ một video 30 phút). ai33 đọc khoảng 5–10 phút, tự làm phụ đề khớp giọng. Sửa kịch bản sau đó thì bấm **Đọc lại** |
+| 3. Giọng đọc | (không phải làm gì) | Kịch bản xong khoảng 3 phút là **tự tạo giọng** (khoảng 3.000đ một video 30 phút). ai33 đọc khoảng 5–10 phút, tự làm phụ đề khớp giọng. Đoạn đã đọc được lưu lại, **không bao giờ đọc lại cả bài**: đoạn lỗi tự đọc lại riêng; sửa kịch bản thì bấm **Đọc lại đoạn đã sửa** (chỉ đoạn sửa tốn tiền); đoạn bị cảnh báo đọc sót/lặp thì bấm **Đọc lại N đoạn bị cảnh báo** |
 | 4. Prompt | **Chọn 1 trong 3 style** (Claude tự bắt đầu khi giọng xong) | Claude làm bible, chia cảnh ≤10 s, viết prompt và QC. Xong là **tự gửi prompt sang Muse** và báo trên màn hình |
 | 5. Clip | Bấm **Mở Muse cho video này**, rồi trong Muse bấm **"Chạy tất cả các tab"** | Muse tự đổi tài khoản khi một tài khoản hết lượt. Web hiện số clip đã có |
 | 6. Dựng | (không phải làm gì) | Muse đủ clip thì **tự dựng** (mặc định có phụ đề), có thông báo khi bắt đầu và khi xong. File: `5_dung/final_sub.mp4` |

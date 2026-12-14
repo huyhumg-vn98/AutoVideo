@@ -221,6 +221,7 @@ def video_detail(kenh, ma):
                          "chars": len(open(script, encoding="utf-8").read()) if os.path.exists(script) else 0},
             "giong": {"ok": s["giong"], "wav": finfo(d, r["audio"]), "srt": finfo(d, r["srt"]),
                       "duration": giong_meta.get("duration"), "voice": giong_meta.get("voice_name"),
+                      "canh_bao": giong_meta.get("canh_bao") or [],
                       "srt_lines": sum(1 for _ in open(rel_to(d, r["srt"]), encoding="utf-8-sig")
                                        if _.strip().isdigit()) if os.path.exists(rel_to(d, r["srt"])) else 0},
             "prompt": {"ok": s["prompt"], "canh": n_canh,
@@ -229,7 +230,8 @@ def video_detail(kenh, ma):
                      "missing_count": len(missing), "linked": os.path.islink(os.path.join(d, "4_clips")),
                      "muse_prompt": os.path.exists(os.path.join(d, "4_clips", "promt_video", os.path.basename(r["clips"].rstrip("/")) + ".txt"))},
             "dung": {"ok": s["dung"], "final": finfo(d, "5_dung/final.mp4"), "final_sub": finfo(d, "5_dung/final_sub.mp4"),
-                     "work": render_info(""), "work_sub": render_info("_sub")},
+                     "work": render_info(""), "work_sub": render_info("_sub"),
+                     "final_da_xoa": (st.get("don_dep") or {}).get("final_da_xoa") or []},
             "dang": {"ok": s["dang"], "files": [f for f in ("description.txt", "tags.txt") if os.path.exists(os.path.join(dang, f))],
                      "thumbs": thumbs, "thumb_prompts": thumb_prompts(dang),
                      "mo_ta": read_txt(os.path.join(dang, "description.txt")),
@@ -278,6 +280,9 @@ def claude_prompts(kenh, ma, st):
     return {
         "kich_ban": (f"Dùng skill phan-tich-kenh. Kênh {kenh}, viết kịch bản video {st.get('so')} "
                      f"「{st.get('tieu_de') or ''}」 theo quy tắc kịch bản đã chốt của kênh. "
+                     f"Thời lượng video BẮT BUỘC 20–25 phút, không quá 25 phút: theo số ký tự và tốc độ đọc trong "
+                     f"state.json → script_rules (target, total_max, tts_chars_per_min); trình dàn ý kèm số phút ước tính. "
+                     f"Duyệt dàn ý xong thì viết cả bài trong một lượt, từng phần theo đúng quy tắc, tự soát kỹ rồi trình cả bài. "
                      f"Lưu mọi file vào {base}/1_kich-ban/ (script.txt là toàn bộ lời đọc, không tiêu đề/ghi chú). "
                      f"CHỈ ghi script.txt khi mọi phần đã được người dùng duyệt (khi có file này, xưởng tự đem đi đọc giọng); "
                      f"nếu sau đó sửa kịch bản thì nhắc người dùng bấm Đọc lại."),
@@ -287,9 +292,44 @@ def claude_prompts(kenh, ma, st):
                    f"thay vì director_projects/."),
         "dang": (f"Dùng skill phan-tich-kenh. Kênh {kenh}, video {st.get('so')}: viết mô tả, thẻ video theo quy tắc đã chốt, "
                  f"lưu description.txt, tags.txt vào {base}/6_dang/. Thumbnail: KHÔNG tự tạo/ghép ảnh; chỉ viết prompt ảnh "
-                 f"cho Muse AI theo channels/{kenh}/thumbnail-rules.md mục 0, lưu {base}/6_dang/thumb/promt/thumb_{st.get('so')}.txt "
+                 f"cho Muse AI theo channels/{kenh}/thumbnail-rules.md (toàn bộ: phong cách, chữ lấy từ kịch bản, điều cấm), lưu {base}/6_dang/thumb/promt/thumb_{st.get('so')}.txt "
                  f"và {base}/6_dang/thumb/prompt_thumb.md. " + ANH),
     }
+
+
+LAP_KENH = ("Khi lập quy tắc kịch bản: mọi video phải dài 20–25 phút, không quá 25 phút; tính số ký tự theo tốc độ "
+            "giọng ai33 của kênh (Naoki ~280–320 ký tự/phút tuỳ mật độ số) và ghi tts_chars_per_min, total_max vào state.json. "
+            "Phiên này CHỈ để LẬP KÊNH (phân tích, tên, logo, 10 video, mẫu, quy tắc kịch bản). Khi quy tắc kịch bản đã được "
+            "người dùng duyệt và khoá thì DỪNG HẲN: không tạo thư mục video, không thu dữ liệu, không lập dàn ý hay viết kịch bản "
+            "video nào trong phiên này. Báo người dùng: phiên lập kênh đã xong, vào kênh ở cột trái, bấm '＋ Video mới' rồi làm "
+            "từng video trong trang của video đó. ")
+
+
+def km_kenh(rec):
+    """Kênh mà phiên lập kênh đã tạo ra (đọc channels/<id>/ trong lời Claude), hoặc rec.kenh."""
+    if rec.get("kenh"):
+        return rec["kenh"]
+    for t in rec.get("turns", []):
+        for m in re.finditer(r"channels/([A-Za-z0-9][A-Za-z0-9_\-]*)/", t.get("text", "")):
+            if os.path.isfile(os.path.join(CHANNELS, m.group(1), "state.json")):
+                return m.group(1)
+    return None
+
+
+def lap_kenh_xong(kenh):
+    """Đã khoá quy tắc kịch bản (giai đoạn sản xuất) → phiên lập kênh khoá lại."""
+    st = jload(os.path.join(CHANNELS, kenh, "state.json"), {}) or {}
+    return "DUYỆT" in str((st.get("script_rules") or {}).get("status", "")).upper()
+
+
+def ph_brief(rec, n=2):
+    """brief + thông tin khoá cho phiên lập kênh (kenh_moi / kenh)."""
+    b = phien.brief(rec, n)
+    if rec.get("buoc") in ("kenh_moi", "kenh"):
+        k = km_kenh(rec)
+        b["kenh_lap"] = k
+        b["khoa"] = bool(k and lap_kenh_xong(k) and rec["status"] != "running")
+    return b
 
 
 GIONG = ("Giọng đọc: xưởng chỉ dùng ai33. Ngay sau khi chốt tên kênh, nhắc người dùng chọn giọng đọc ở trang kênh trên web "
@@ -360,14 +400,14 @@ def overview():
                     "format_hinh": os.path.exists(os.path.join(c, "format-hinh.md")),
                     "format_nhap": os.path.exists(os.path.join(c, "format-hinh.nhap.md")),
                     "doi_thu_n": len(doithu_list(c)),
-                    "phien": [phien.brief(r, 2) for r in all_ph if r.get("kenh") == k and r.get("ma") is None],
+                    "phien": [ph_brief(r, 2) for r in all_ph if r.get("kenh") == k and r.get("ma") is None],
                     "claude": claude_tt(k, None), "tu_dong": kenh_tu_dong(k),
                     "handle": brand.get("handle"), "meaning_vi": brand.get("meaning_vi"),
                     "logo": logo_moi(c),
                     "giong": (jload(os.path.join(c, "xuong.json"), {}) or {}).get("giong"),
                     "videos": vids, "plan": plan})
     return {"channels": out, "jobs": [pub(j) for j in jobs.values()],
-            "kenh_moi": [phien.brief(r, 2) for r in all_ph if r.get("buoc") == "kenh_moi"],
+            "kenh_moi": [ph_brief(r, 2) for r in all_ph if r.get("buoc") == "kenh_moi"],
             "claude_chay": [r["title"] for r in all_ph if r["status"] == "running"],
             "o_dia": dict(zip(("tong", "dung", "trong"), shutil.disk_usage(ROOT))),
             "hang_doi": sum(1 for j in jobs.values() if j["status"] == "queued")}
@@ -442,14 +482,17 @@ def api_set_voice(kenh: str, r: Voice):
 
 class Force(BaseModel):
     force: bool = False
+    doan: list[int] = []
 
 
 @app.post("/api/video/{kenh}/{ma}/giong")
 def api_tts(kenh: str, ma: str, r: Force):
-    return pub(enqueue_tts(kenh, ma, r.force))
+    return pub(enqueue_tts(kenh, ma, r.force, r.doan))
 
 
-def enqueue_tts(kenh, ma, force=False):
+def enqueue_tts(kenh, ma, force=False, doan=()):
+    """Đoạn đã đọc luôn được giữ trong 2_giong-doc/_phan/: chạy lại chỉ đọc đoạn mới/sửa/lỗi, không bao giờ đọc lại cả bài.
+    doan = các số đoạn cần đọc lại (vd. đoạn bị cảnh báo)."""
     d = vdir(kenh, ma)
     if active_job(kenh, ma, "giong"):
         raise HTTPException(409, "Đang tạo giọng cho video này")
@@ -463,11 +506,14 @@ def enqueue_tts(kenh, ma, force=False):
     if not g or not g.get("voice"):
         raise HTTPException(400, "Kênh chưa chọn giọng đọc (chọn ở trang Kênh)")
     if os.path.exists(os.path.join(d, "2_giong-doc", "giong.wav")) and not force:
-        raise HTTPException(409, "Đã có giọng đọc. Bấm 'Đọc lại' để tạo bản mới (bản cũ được cất vào 2_giong-doc/_cu/).")
+        raise HTTPException(409, "Đã có giọng đọc. Bấm 'Đọc lại đoạn đã sửa' (chỉ đoạn mới/sửa tốn tiền; bản cũ cất vào 2_giong-doc/_cu/).")
     if g.get("engine", "ai33") != "ai33":
         raise HTTPException(400, "Kênh đang đặt giọng local (đã bỏ). Chọn lại giọng ai33 ở trang Kênh")
     cmd = ["python3", "-I", "-u", os.path.join(TOOLS, "giong_ai33.py"), "doc", d, "--dong-y"]
-    return new_job("giong", kenh, ma, f"Giọng đọc ai33 · {ma}", run_tts_ai33, (cmd, d))
+    if doan:
+        cmd += ["--doan", ",".join(str(int(x)) for x in doan)]
+    nhan = f"Đọc lại {len(doan)} đoạn · {ma}" if doan else f"Giọng đọc ai33 · {ma}"
+    return new_job("giong", kenh, ma, nhan, run_tts_ai33, (cmd, d))
 
 
 def run_tts_ai33(j, cmd, d):
@@ -896,13 +942,19 @@ def api_phien(pid: str):
         raise HTTPException(400)
     if not r:
         raise HTTPException(404)
-    return phien.brief(r, 200)
+    return ph_brief(r, 200)
 
 
 @app.post("/api/phien/{pid}/gui")
 def api_phien_send(pid: str, m: Msg):
     if not m.text.strip():
         raise HTTPException(400, "Chưa nhập nội dung")
+    try:
+        r = phien.load(pid)
+    except ValueError:
+        raise HTTPException(400)
+    if r and ph_brief(r).get("khoa"):
+        raise HTTPException(409, "Kênh đã lập xong, phiên này đã khoá. Làm video trong trang video của kênh (cột trái).")
     try:
         phien.send(pid, m.text.strip())
     except (ValueError, RuntimeError) as e:
@@ -952,6 +1004,16 @@ def api_tu_dong(kenh: str, r: TuDong):
     return td
 
 
+@app.post("/api/channel/{kenh}/ho-so")
+def api_ho_so(kenh: str):
+    """Tạo lại channels/<kenh>/ho-so-kenh.html từ dữ liệu mới nhất rồi mở bằng trình duyệt."""
+    cdir(kenh)
+    r = subprocess.run(["python3", "-I", os.path.join(TOOLS, "ho_so_kenh.py"), kenh, "--mo"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise HTTPException(500, (r.stderr or r.stdout).strip()[-300:])
+    return {"ok": True, "path": r.stdout.strip()}
+
+
 class NewChannel(BaseModel):
     url: str
     ghi_chu: str = ""
@@ -965,7 +1027,7 @@ def api_new_channel(r: NewChannel):
     msg = (f"Dùng skill phan-tich-kenh. Đây là kênh đối thủ: {url}. "
            + (f"Ghi chú của tôi: {r.ghi_chu.strip()}. " if r.ghi_chu.strip() else "")
            + "Khi lập kênh mới, lưu hồ sơ vào channels/<channel-id>/state.json của xưởng (xem CLAUDE.md). "
-           "Ở bước phân tích, liệt kê rõ 2–3 video nổi trội nhất kèm link để tôi chạy rea-video. " + GIONG + ANH)
+           "Ở bước phân tích, liệt kê rõ 2–3 video nổi trội nhất kèm link để tôi chạy rea-video. " + LAP_KENH + GIONG + ANH)
     rec = phien.create(f"Kênh mới · {url[:60]}", msg, kenh=None, ma=None, buoc="kenh_moi")
     return phien.brief(rec)
 
@@ -978,7 +1040,7 @@ def api_channel_claude(kenh: str, r: NewSession):
     if old and not r.moi:
         return phien.brief(old[0])
     rec = phien.create(f"Kênh · {kenh}", f"Dùng skill phan-tich-kenh. Tiếp tục kênh {kenh} (hồ sơ channels/{kenh}/state.json) "
-                       "từ giai đoạn hiện tại. Tóm tắt ngắn đang ở đâu và việc tiếp theo. " + GIONG + ANH, kenh=kenh, ma=None, buoc="kenh")
+                       "từ giai đoạn hiện tại. Tóm tắt ngắn đang ở đâu và việc tiếp theo. " + LAP_KENH + GIONG + ANH, kenh=kenh, ma=None, buoc="kenh")
     return phien.brief(rec)
 
 
@@ -1153,10 +1215,40 @@ def dir_size(p):
     return total
 
 
+def final_check(d, name):
+    """Kiểm tra kỹ trước khi cho xoá video cuối: video đã đánh dấu Đã đăng, đúng tên file, là file thật
+    (không phải liên kết) nằm ngay trong 5_dung của chính video này, có dung lượng. Trả về (được xoá, lý do)."""
+    st = jload(os.path.join(d, "status.json"), {}) or {}
+    if (st.get("buoc") or {}).get("dang") != "xong":
+        return False, "Video chưa đánh dấu Đã đăng"
+    if name not in ("final_sub.mp4", "final.mp4"):
+        return False, "Không phải file video cuối"
+    p = os.path.join(d, "5_dung", name)
+    if os.path.islink(p) or os.path.islink(os.path.join(d, "5_dung")):
+        return False, "Là liên kết, không xoá"
+    if not os.path.isfile(p):
+        return False, "Không có file"
+    if os.path.dirname(os.path.realpath(p)) != os.path.realpath(os.path.join(d, "5_dung")):
+        return False, "File nằm ngoài thư mục của video này"
+    if os.path.getsize(p) <= 0:
+        return False, "File rỗng"
+    ngay = (st.get("dang") or {}).get("ngay")
+    return True, f"Đã đăng{(' ngày ' + ngay) if ngay else ''}. Xoá rồi muốn có lại phải dựng lại"
+
+
 def cleanup_candidates(d):
     final = os.path.exists(os.path.join(d, "5_dung", "final_sub.mp4")) or os.path.exists(os.path.join(d, "5_dung", "final.mp4"))
+    st0 = jload(os.path.join(d, "status.json"), {}) or {}
+    final = final or bool((st0.get("don_dep") or {}).get("final_da_xoa"))
     linked = os.path.islink(os.path.join(d, "4_clips"))
     out = []
+    for name in ("final_sub.mp4", "final.mp4"):
+        p = os.path.join(d, "5_dung", name)
+        if os.path.lexists(p):
+            ok, why = final_check(d, name)
+            out.append({"key": "final:" + name, "path": "5_dung/" + name, "label": f"Video cuối ({name})",
+                        "size": os.path.getsize(p) if os.path.isfile(p) else 0, "allowed": ok, "why": why,
+                        "final": True})
     for key, rel, label in (("work", "5_dung/_work", "Cảnh dựng tạm (không phụ đề)"),
                             ("work_sub", "5_dung/_work_sub", "Cảnh dựng tạm (có phụ đề)"),
                             ("giong_cu", "2_giong-doc/_cu", "Các bản giọng đọc cũ"),
@@ -1191,15 +1283,26 @@ def api_cleanup(kenh: str, ma: str, r: Cleanup):
         raise HTTPException(409, "Video đang có việc chạy")
     cand = {c["key"]: c for c in cleanup_candidates(d)}
     trash = os.path.join(os.path.expanduser("~/.Trash"), f"Xuong_{kenh}_{ma}_{datetime.now():%Y%m%d_%H%M%S}")
-    moved, freed = [], 0
+    moved, freed, xoa_final = [], 0, []
     for k in r.keys:
         c = cand.get(k)
         if not c or not c["allowed"]:
             continue
+        if c.get("final"):
+            name = k.split(":", 1)[1]
+            ok, why = final_check(d, name)          # kiểm tra lại ngay trước khi chuyển
+            if not ok or os.path.getsize(os.path.join(d, "5_dung", name)) != c["size"]:
+                continue
+            xoa_final.append({"file": "5_dung/" + name, "size": c["size"], "ngay": datetime.now().strftime("%Y-%m-%d %H:%M")})
         dst = os.path.join(trash, c["path"].replace("/", "__"))
         os.makedirs(trash, exist_ok=True)
         shutil.move(os.path.join(d, c["path"]), dst)
         moved.append(c["path"]); freed += c["size"]
+    if xoa_final:   # ghi lại để máy không tự dựng lại và vẫn coi bước Dựng là xong
+        sp = os.path.join(d, "status.json")
+        st = jload(sp, {}) or {}
+        st.setdefault("don_dep", {}).setdefault("final_da_xoa", []).extend(xoa_final)
+        jsave(sp, st)
     return {"moved": moved, "freed": freed, "trash": trash if moved else None}
 
 
@@ -1290,7 +1393,15 @@ def tu_noi_buoc(k, v, d, s):
     if td["giong"] and s["kich_ban"] and not s["giong"] and not chay and not active_job(k, v, "giong"):
         script = os.path.join(d, "1_kich-ban", "script.txt")
         cu = [j for j in jobs.values() if j["kenh"] == k and j["ma"] == v and j["kind"] == "giong"]
-        if time.time() - os.path.getmtime(script) >= 180 and not cu:   # đã từng chạy (kể cả lỗi) → chờ người bấm
+        mt = os.path.getmtime(script)
+        # phiên Claude nào (kể cả phiên phân tích kênh chưa gắn video) vừa làm video này mà còn chạy
+        # hoặc đang hỏi người dùng (vd. "duyệt kịch bản?") → chưa coi là đã duyệt, chưa đọc giọng
+        cho_duyet = any(
+            r["status"] == "running" or (phien.options(r) and r["turns"] and r["turns"][-1]["role"] != "user")
+            for r in phien.find() if r.get("kenh") in (k, None, "") and r["turns"]
+            and r["turns"][-1]["t"] >= mt - 600
+            and (r.get("ma") == v or any(v in t.get("text", "") for t in r["turns"][-60:])))
+        if time.time() - mt >= 180 and not cu and not cho_duyet:   # đã từng chạy (kể cả lỗi) → chờ người bấm
             try:
                 enqueue_tts(k, v)
                 notify("Xưởng Video", f"Kịch bản {v} xong → tự tạo giọng đọc")
@@ -1326,8 +1437,8 @@ def auto_render_watcher():
                                            capture_output=True, text=True, cwd=ROOT)
                         if p.returncode == 0:
                             notify("Xưởng Video", f"Prompt {v} đã sẵn trong Muse → mở Muse và chạy")
-                if not ad.get("bat") or not s["clip_ok"] or not s["giong"]:
-                    continue
+                if not ad.get("bat") or not s["clip_ok"] or not s["giong"] or s["dang"]:
+                    continue   # video đã đăng (có thể đã xoá bản cuối để lấy chỗ) → không tự dựng lại
                 # dựng đúng một bản theo lựa chọn phụ đề của video (mặc định có phụ đề)
                 sb = ad.get("subs", True) is not False
                 todo = [] if os.path.exists(os.path.join(d, "5_dung", "final_sub.mp4" if sb else "final.mp4")) else [sb]

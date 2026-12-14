@@ -58,7 +58,8 @@ def stage_status(d):
         'prompt': ex(canh) and ex(f'3_prompt/{MUSE_TXT}.txt'),
         'clip': f'{n_clip}/{n_canh}' if n_canh else '-',
         'clip_ok': n_canh > 0 and n_clip >= n_canh,
-        'dung': ex('5_dung/final_sub.mp4' if (st.get('tu_dung') or {}).get('subs', True) is not False else '5_dung/final.mp4'),
+        'dung': ex('5_dung/final_sub.mp4' if (st.get('tu_dung') or {}).get('subs', True) is not False else '5_dung/final.mp4')
+                or bool((st.get('don_dep') or {}).get('final_da_xoa')),   # đã đăng rồi xoá bản cuối để lấy chỗ
         'dang': (st.get('buoc') or {}).get('dang') == 'xong',
     }
     return st, out

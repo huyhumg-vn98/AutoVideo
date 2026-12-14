@@ -249,7 +249,7 @@ function schedule() {
 }
 
 function select(kenh, ma) {
-  S.sel = { kenh, ma }; S.video = null; S.armed = null; S.lastHtml = null; force = true; setTimeout(() => force = false, 1500);
+  S.sel = { kenh, ma }; S.video = null; S.armed = null; S.ddSel = {}; S.lastHtml = null; force = true; setTimeout(() => force = false, 1500);
   location.hash = ma ? `${kenh}/${ma}` : kenh;
   if (kenh === '_kenh_moi') { S.sel = { kenhMoi: true, pid: ma || null }; }
   if (kenh === '_tong') { S.sel = { tong: true }; }
@@ -308,7 +308,8 @@ function channelView(c) {
     return `<tr><td>${esc(p.so)}</td><td>${esc(p.tieu_de)}</td><td>${v ? stepState(v.s).filter(x => x === 'ok').length + '/6 bước' : '—'}</td><td>${act}</td></tr>`;
   }).join('');
   return `
-    <div class="kc-h big">${avatar(c)}<h2>${esc(c.ten)}</h2></div>
+    <div class="kc-h big">${avatar(c)}<h2>${esc(c.ten)}</h2>
+      <button style="margin-left:auto" onclick="api('POST','/api/channel/${c.kenh}/ho-so')">Mở hồ sơ kênh</button></div>
     <div class="sub">${esc(c.meaning_vi || '')} · ${esc(c.handle || '')} · thị trường ${esc(c.market)} · giai đoạn ${esc(c.stage)}</div>
     ${c.giong?.voice ? '' : giongCard(c)}
     <div class="grid2">
@@ -484,6 +485,7 @@ function videoView(v) {
 
   // 2 Giọng đọc
   armedFns.redo_giong = async () => { await api('POST', U + '/giong', { force: true }); loadOverview(); };
+  armedFns.redo_canhbao = async () => { await api('POST', U + '/giong', { force: true, doan: s.giong.canh_bao || [] }); loadOverview(); };
   const g = s.giong;
   h += buoc(v, 2, g.ok ? 'ok' : runG ? 'run' : '', 'Giọng đọc',
     g.ok ? `${esc((g.voice || '').replace(/ \(ai33.*\)/, ''))} · ${g.duration ? mins(g.duration) + ' phút' : ''} · phụ đề ${g.srt_lines} câu` : '',
@@ -495,7 +497,8 @@ function videoView(v) {
           : `<div class="btns"><button class="primary" ${runG || !s.kich_ban.ok ? 'disabled' : ''} onclick="startTTS()">Tạo giọng đọc</button></div>`)
     + jobBox(jg)
     + (g.ok ? adv('g_adv', 'Thêm tuỳ chọn',
-        opt(!runG ? abtn('redo_giong', 'Đọc lại toàn bộ', 'Bấm lần nữa để đọc lại') : '', 'tạo lại giọng từ đầu (tốn khoảng 3.000đ). Dùng khi đã sửa kịch bản; bản cũ được cất lại')
+        opt(!runG ? abtn('redo_giong', 'Đọc lại đoạn đã sửa', 'Bấm lần nữa để đọc') : '', 'dùng khi đã sửa kịch bản: chỉ đoạn mới/sửa được đọc (tốn tiền), đoạn cũ giữ nguyên; bản cũ được cất lại')
+        + ((g.canh_bao || []).length && !runG ? opt(abtn('redo_canhbao', `Đọc lại ${g.canh_bao.length} đoạn bị cảnh báo`, 'Bấm lần nữa để đọc lại'), 'đoạn ' + g.canh_bao.join(', ') + ' (có thể đọc sót/lặp); chỉ các đoạn này được đọc, phần còn lại giữ nguyên') : '')
         + opt(openBtn(v, '2_giong-doc', 'Mở thư mục giọng đọc'), 'file âm thanh và phụ đề')) : ''), now(2));
 
   // 3 Prompt
@@ -528,8 +531,9 @@ function videoView(v) {
   const xem = d[fk] ? fk : d.final_sub ? 'final_sub' : d.final ? 'final' : null;
   const dw = sb ? d.work_sub : d.work;
   h += buoc(v, 5, d.ok ? 'ok' : runD ? 'run' : '', 'Dựng video',
-    d[fk] ? `${sb ? 'có' : 'không'} phụ đề · ${mb(d[fk].size)}` : '',
+    d[fk] ? `${sb ? 'có' : 'không'} phụ đề · ${mb(d[fk].size)}` : (d.final_da_xoa || []).length && !xem ? 'đã xoá bản cuối sau khi đăng' : '',
     (xem ? `<video controls preload="none" src="${base}5_dung/${xem}.mp4"></video>` : '')
+    + ((d.final_da_xoa || []).length && !xem ? `<div class="note">Video đã đăng nên bản cuối đã được chuyển vào Thùng rác (${esc(d.final_da_xoa.map(x => x.file + ' · ' + x.ngay).join('; '))}) để lấy chỗ trống. Máy sẽ không tự dựng lại.</div>` : '')
     + (!runD && need && dw.done && !d[fk] ? `<div class="note">Đã dựng dở ${dw.done}/${need} cảnh. Bấm dựng để làm tiếp.</div>` : '')
     + `<div class="btns">${d[fk] ? '' : `<button class="primary" ${runD || !c.ok || !g.ok ? 'disabled' : ''} onclick="startRender()">Dựng video</button>`}
        ${runD ? abtn('stop_render', jd.status === 'queued' ? 'Huỷ khỏi hàng đợi' : 'Dừng', 'Bấm lần nữa để xác nhận') : ''}</div>`
@@ -563,7 +567,9 @@ function videoView(v) {
       + tp.map((t, i) => `<div class="goi-h" style="margin-top:6px">Phương án ${i + 1} ${chepBtn('tp' + i, t, 'Chép prompt')}</div>`).join('') + '</div>';
   }
   const ff = d[fk] ? `5_dung/${fk}.mp4` : null;
-  if (seoXong || ff) gb += `<div class="btns">${ff ? `<button onclick="api('POST','${U}/mo',{sub:'${ff}',chon:true})">Mở file video trong Finder</button>` : ''}
+  const tc = dg.thumb_chon && dg.thumbs.includes(dg.thumb_chon) ? `6_dang/${dg.thumb_chon}` : null;
+  if (seoXong || ff || tc) gb += `<div class="btns">${ff ? `<button onclick="api('POST','${U}/mo',{sub:'${ff}',chon:true})">Mở file video trong Finder</button>` : ''}
+      ${tc ? `<button onclick="api('POST','${U}/mo',{sub:'${esc(tc)}',chon:true})">Mở thumbnail trong Finder</button>` : ''}
       <button class="${dg.ok ? '' : 'primary'}" onclick="togglePub()">${dg.ok ? 'Đánh dấu chưa đăng' : 'Đã đăng'}</button></div>`;
   if (!seoXong || phDRun) gb += phienBox(phD, "startVideoClaude('dang', false)", 'Viết mô tả, thẻ, prompt thumbnail với Claude');
   else gb += xemLai('dg_ph', phD, "startVideoClaude('dang', false)");
@@ -616,9 +622,16 @@ function phienBox(rec, startJs, startLabel = 'Chạy với Claude') {
     : t.role === 'tool' ? `<div class="tl">› ${esc(t.text)}</div>` : `<div class="nt">⚠ ${esc(t.text)}</div>`).join('');
   armedFns['newph_' + rec.id] = () => eval(startJs.replace('false)', 'true)'));
   armedFns['stopph_' + rec.id] = async () => { await api('POST', `/api/phien/${rec.id}/dung`); loadOverview(); };
+  if (rec.khoa) {
+    const c = (S.ov?.channels || []).find(x => x.kenh === rec.kenh_lap);
+    return `<div class="ph-head"><span class="pill ok">✓ Đã lập xong kênh</span></div>
+    <div class="chat">${turns}</div>
+    <div class="note">Phiên lập kênh đã khoá vì quy tắc kịch bản đã duyệt. Từ giờ làm từng video ở trang kênh
+      <b>${esc(c?.ten || rec.kenh_lap)}</b> (cột trái): bấm ＋ Video mới, rồi viết kịch bản, giọng, prompt… trong trang của video đó.</div>
+    <div class="btns"><button class="primary" onclick="select('${rec.kenh_lap}')">Mở kênh ${esc(c?.ten || rec.kenh_lap)}</button></div>`;
+  }
   const opts = (!run && rec.options || []).map(n => `<button onclick="reply('${rec.id}','Chọn phương án ${n}.')">Chọn ${n}</button>`).join('');
-  return `<div class="ph-head"><span class="pill ${run ? 'run' : 'ok'}">${run ? '⏳ Claude đang làm…' : 'Claude chờ bạn trả lời'}</span>
-      <span class="meta">đã tốn ~$${(rec.cost || 0).toFixed(2)}</span></div>
+  return `<div class="ph-head"><span class="pill ${run ? 'run' : 'ok'}">${run ? '⏳ Claude đang làm…' : 'Claude chờ bạn trả lời'}</span></div>
     <div class="chat">${turns}${run ? '<div class="tl">…</div>' : ''}</div>
     ${run ? `<div class="btns">${abtn('stopph_' + rec.id, 'Dừng lượt này', 'Bấm lần nữa để dừng')}</div>` : `
     <div class="btns">${opts}<button onclick="reply('${rec.id}','Đồng ý, làm tiếp.')">Đồng ý</button></div>
@@ -722,14 +735,14 @@ function cleanupCard(v, daDang) {
   if (!S.adv.dd) return `<div class="adv"><button class="link" onclick="moAdv('dd')">▸ Dọn ổ đĩa (có thể dọn ${mb(tong)})</button></div>`;
   const total = items.filter(x => x.allowed).reduce((a, x) => a + x.size, 0);
   armedFns.cleanup = async () => {
-    const keys = [...document.querySelectorAll('input[data-dd]:checked')].map(x => x.dataset.dd);
+    const keys = Object.keys(S.ddSel || {}).filter(k => S.ddSel[k] && items.some(x => x.key === k && x.allowed));
     if (!keys.length) return toast('Chưa chọn mục nào', true);
-    const r = await api('POST', `${U()}/don-dep`, { keys });
+    const r = await api('POST', `${U()}/don-dep`, { keys }); S.ddSel = {};
     toast(`Đã chuyển ${r.moved.length} mục vào Thùng rác (${mb(r.freed)}). Muốn lấy lại: mở Thùng rác.`); loadOverview();
   };
   return `<div class="card"><h3>Dọn ổ đĩa <button class="link" style="float:right" onclick="moAdv('dd')">Thu gọn ▴</button></h3>
-    <table>${items.map(x => `<tr><td><input type="checkbox" data-dd="${x.key}" ${x.allowed ? '' : 'disabled'}></td>
-      <td>${esc(x.label)}<div class="meta"><code>${esc(x.path)}</code>${x.why ? ' · ' + esc(x.why) : ''}</div></td><td>${mb(x.size)}</td></tr>`).join('')}</table>
+    <table>${items.map(x => `<tr><td><input type="checkbox" data-dd="${x.key}" ${x.allowed ? '' : 'disabled'} ${x.allowed && (S.ddSel || {})[x.key] ? 'checked' : ''} onchange="(S.ddSel = S.ddSel || {})[this.dataset.dd] = this.checked"></td>
+      <td>${x.final ? '<b style="color:#c0392b">' + esc(x.label) + '</b>' : esc(x.label)}<div class="meta"><code>${esc(x.path)}</code>${x.why ? ' · ' + esc(x.why) : ''}</div></td><td>${mb(x.size)}</td></tr>`).join('')}</table>
     <div class="btns">${abtn('cleanup', 'Chuyển mục đã chọn vào Thùng rác', 'Bấm lần nữa để chuyển vào Thùng rác')}</div>
     <div class="note">Có thể dọn tối đa ${mb(total)}. File được chuyển vào Thùng rác của macOS, chưa xoá hẳn.</div></div>`;
 }
@@ -780,7 +793,7 @@ function tomTatKenh(c) {
   return { t: c.videos.length ? `${lam} đang làm · ${dang} đã đăng` : 'Chưa có video', warn: false };
 }
 function soCanBan(c) { return c.videos.filter(v => !['may', 'xong'].includes(viecVideo(v).nhom)).length + (viecKenh(c) ? 1 : 0); }
-const kmHoi = () => (S.ov?.kenh_moi || []).filter(r => r.status !== 'running' && (r.options || []).length);
+const kmHoi = () => (S.ov?.kenh_moi || []).filter(r => !r.khoa && r.status !== 'running' && (r.options || []).length);
 function kenhBan(c) { return c.claude === 'chay' || c.videos.some(v => v.busy || v.claude === 'chay'); }
 
 // ---------------------------------------------------------------- thanh bên
@@ -797,7 +810,7 @@ function renderSide() {
     <div class="nav-i ${sel.hangDoi ? 'sel' : ''}" onclick="select('_hang_doi')">☰ Hàng đợi${chay + cho ? `<span class="bd run" title="${chay} đang chạy · ${cho} đang chờ">${chay + cho}</span>` : ''}</div>
     <div class="nav-i ${km && !sel.pid ? 'sel' : ''}" onclick="select('_kenh_moi')">＋ Phân tích kênh mới</div>`;
   if (km) nav += (ov.kenh_moi || []).slice(0, 8).map(r => `<div class="vid sub2 ${sel.pid === r.id ? 'sel' : ''}" onclick="select('_kenh_moi','${r.id}')">
-      <div class="t">${r.status === 'running' ? '⏳ ' : ''}${esc(r.title.replace('Kênh mới · ', ''))}</div></div>`).join('');
+      <div class="t">${r.status === 'running' ? '⏳ ' : r.khoa ? '✓ ' : ''}${esc(r.title.replace('Kênh mới · ', ''))}</div></div>`).join('');
   const sn = document.getElementById('sideNav'); if (sn.innerHTML !== nav) sn.innerHTML = nav;
   document.getElementById('sideSoKenh').textContent = `Kênh (${ov.channels.length})`;
 

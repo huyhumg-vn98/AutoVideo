@@ -322,7 +322,26 @@ def cmd_doc(a) -> int:
         for x in parts:
             h = hashlib.sha1(f"v2|{voice}|{speed}|{x}".encode()).hexdigest()[:16]
             chunks.append({"text": x, "para": pi, "file": gd / "_phan" / f"{h}.mp3"})
+    if a.doan:
+        # đọc lại đúng những đoạn chỉ định (số thứ tự như trong cảnh báo); bản cũ cất vào _phan/_cu/, đoạn khác giữ nguyên
+        try:
+            pick = sorted({int(x) for x in re.split(r"[,\s]+", a.doan.strip()) if x})
+        except ValueError:
+            raise AI33Error("--doan phải là các số, vd. 4,29,124")
+        bad = [n for n in pick if not 1 <= n <= len(chunks)]
+        if bad:
+            raise AI33Error(f"không có đoạn {bad} (kịch bản có {len(chunks)} đoạn)")
+        if not a.bao_gia and a.dong_y:
+            bk = gd / "_phan" / "_cu" / dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+            for n in pick:
+                for f in (chunks[n - 1]["file"], chunks[n - 1]["file"].with_suffix(".json")):
+                    if f.exists():
+                        bk.mkdir(parents=True, exist_ok=True)
+                        shutil.move(str(f), str(bk / f"d{n:03d}_{f.name}"))
+        print(f"Đọc lại {len(pick)} đoạn: {', '.join(map(str, pick))}", flush=True)
     todo = [c for c in chunks if not (c["file"].exists() and c["file"].with_suffix(".json").exists())]
+    if a.doan and a.bao_gia:
+        todo = [chunks[n - 1] for n in pick]
     chars = sum(len(c["text"]) for c in todo)
     ledger = gd / "chi_phi.csv"
     rows = list(csv.DictReader(open(ledger, encoding="utf-8"))) if ledger.exists() else []
@@ -333,24 +352,35 @@ def cmd_doc(a) -> int:
         if not a.bao_gia:
             print("Thêm --dong-y để đọc thật (tốn credit ai33).")
         return 0
-    errs = []
-    with ThreadPoolExecutor(max_workers=a.luong) as ex:
-        futs = [ex.submit(tts, c["text"], voice, speed, c["file"], ledger, f"đoạn {chunks.index(c) + 1}", True) for c in todo]
-        for i, f in enumerate(as_completed(futs), 1):
-            try:
-                f.result()
-            except AI33Error as e:
-                errs.append(str(e))
-                print(f"  ✗ {str(e)[:200]}", flush=True)
-            print(f"TIEN_DO {i}/{len(futs)}", flush=True)
-    if errs:
-        print(f"{len(errs)} đoạn lỗi — chạy lại để đọc tiếp (đoạn đã đọc không tốn lại).")
-        return 1
+    # đoạn đọc xong được lưu ngay vào _phan/ (không bao giờ đọc lại); đoạn lỗi tự thử lại vài vòng, chỉ đoạn lỗi
+    total_n, done_n, lan = len(todo), 0, 0
+    while todo:
+        failed = []
+        with ThreadPoolExecutor(max_workers=a.luong if lan == 0 else 1) as ex:
+            futs = {ex.submit(tts, c["text"], voice, speed, c["file"], ledger, f"đoạn {chunks.index(c) + 1}", True): c for c in todo}
+            for f in as_completed(futs):
+                try:
+                    f.result()
+                    done_n += 1
+                except AI33Error as e:
+                    failed.append(futs[f])
+                    print(f"  ✗ đoạn {chunks.index(futs[f]) + 1}: {str(e)[:200]}", flush=True)
+                print(f"TIEN_DO {done_n}/{total_n}", flush=True)
+        todo = failed
+        if todo:
+            lan += 1
+            if lan > 3:
+                print(f"{len(todo)} đoạn vẫn lỗi: {', '.join(str(chunks.index(c) + 1) for c in todo)}. "
+                      "Bấm tạo giọng lại: chỉ các đoạn này được đọc, đoạn đã đọc giữ nguyên.", flush=True)
+                return 1
+            cho = 30 * 2 ** (lan - 1)
+            print(f"Thử lại {len(todo)} đoạn lỗi sau {cho} giây (vòng {lan}/3)…", flush=True)
+            time.sleep(cho)
     print("Đang ghép audio và dựng SRT…", flush=True)
     # giải mã từng phần ra PCM rồi tự nối: thời lượng tính theo số mẫu thật (ffprobe đo mp3 dài hơn ~12 ms/phần,
     # cộng dồn 112 phần sẽ làm phụ đề trôi > 1 s)
     SR = 48000
-    t, cues, warn, pcm = 0.0, [], [], bytearray()
+    t, cues, warn, warn_n, pcm = 0.0, [], [], [], bytearray()
     for i, c in enumerate(chunks):
         gap = 0.0 if i == 0 else (GAP_PARA if c["para"] != chunks[i - 1]["para"] else GAP_IN)
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(c["file"]), "-ar", str(SR), "-ac", "1", "-f", "s16le", "-"],
@@ -363,6 +393,7 @@ def cmd_doc(a) -> int:
         tail_ok = times[len(c["text"].rstrip("。？！?!")) - 1][1] <= last + 0.3 and d - last < 1.5
         if not 3.5 <= cps <= 6.5 or cover < 0.75 or not tail_ok:
             warn.append(f"đoạn {i + 1}: {cps:.1f} ký tự/giây, khớp chữ {cover:.0%}")
+            warn_n.append(i + 1)
         t += gap
         pos = 0
         for s in re.findall(r"[^。？！?!]+[。？！?!]*", c["text"]):
@@ -397,8 +428,11 @@ def cmd_doc(a) -> int:
     vnd = sum(float(r["vnd"]) for r in rows)
     (gd / "giong.json").write_text(json.dumps({
         "engine": "ai33", "voice": voice, "voice_name": g.get("voice_name") or voice, "speed": speed,
-        "duration": round(total, 3), "doan": len(chunks), "cue": len(cues), "vnd": round(vnd),
+        "duration": round(total, 3), "doan": len(chunks), "cue": len(cues), "vnd": round(vnd), "canh_bao": warn_n,
         "created": dt.datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False, indent=1), encoding="utf-8")
+    if total > 25 * 60:
+        print(f"CẢNH BÁO: video dài {total / 60:.1f} phút, quá giới hạn 25 phút của xưởng. "
+              "Nên cắt kịch bản rồi đọc lại (chỉ đoạn sửa mới tốn tiền).", flush=True)
     print(f"✓ giong.wav {total / 60:.1f} phút · {len(cues)} cue · chi phí ~{vnd:,.0f}đ".replace(",", "."), flush=True)
     if warn:
         print("CẢNH BÁO (có thể đọc sót/lặp, nên nghe lại): " + "; ".join(warn[:20]), flush=True)
@@ -426,6 +460,7 @@ def main() -> int:
     p.add_argument("--luong", type=int, default=3)
     p.add_argument("--bao-gia", action="store_true")
     p.add_argument("--dong-y", action="store_true")
+    p.add_argument("--doan", help="chỉ đọc lại các đoạn này (số thứ tự trong cảnh báo), vd. 4,29,124")
     a = ap.parse_args()
     try:
         return {"kiem": cmd_kiem, "ds-giong": cmd_ds_giong, "thu": cmd_thu, "doc": cmd_doc}[a.lenh](a)

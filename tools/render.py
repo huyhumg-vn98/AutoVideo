@@ -197,7 +197,7 @@ def render_scene(sc):
             vf = f"{base},tpad=stop_mode=clone:stop_duration=0.2"; method = 'cắt'
         elif need_s / have_s <= MAX_SLOW:
             k = need_s / have_s
-            vf = f"setpts={k:.5f}*PTS,{base}"; method = f'chậm {k:.3f}x'
+            vf = f"setpts={k:.5f}*PTS,{base},tpad=stop_mode=clone:stop_duration=0.2"; method = f'chậm {k:.3f}x'
         else:
             pad = need_s - have_s * MAX_SLOW
             vf = f"setpts={MAX_SLOW}*PTS,{base},tpad=stop_mode=clone:stop_duration={pad + 0.2:.3f}"

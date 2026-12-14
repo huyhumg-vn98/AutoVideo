@@ -21,10 +21,21 @@ SYSTEM = (
     "Người dùng đọc câu trả lời trên web và trả lời ở lượt sau. Tuân thủ CLAUDE.md của xưởng về nơi lưu file. "
     "Khi cần người dùng duyệt hoặc chọn, DỪNG và kết thúc lượt bằng câu hỏi rõ ràng; nếu có các phương án, "
     "đánh số đầu dòng '1.', '2.', '3.' để web hiện nút chọn. Không tự coi là đã được duyệt. "
-    "Trả lời người dùng bằng tiếng Việt, ngắn gọn."
+    "Trả lời người dùng bằng tiếng Việt, ngắn gọn. "
+    "Kịch bản: chỉ có 2 lần dừng chờ người dùng: (1) duyệt dàn ý, (2) duyệt cả bài. Sau khi dàn ý được duyệt, viết CẢ BÀI "
+    "trong một lượt nhưng KHÔNG viết bừa: viết lần lượt từng phần thành file riêng, mỗi phần đọc lại script-rules.md và dàn ý, "
+    "đếm bằng qa.py, ngoài giới hạn thì sửa rồi đếm lại; xong cả bài thì tự soát chặt: tổng độ dài và số phút (≤25), mạch nối "
+    "và câu chuyển giữa các phần, callback/vòng mở, không lặp dữ kiện hay ví dụ, mọi số liệu khớp sources.md, văn bản xứ tự "
+    "nhiên, đúng lời hứa tiêu đề. Sửa hết lỗi tự tìm được rồi mới trình: bảng từng phần (mục tiêu/thực tế), kết quả tự soát, "
+    "điểm chưa chắc. Người dùng yêu cầu sửa phần nào thì sửa đúng phần đó và soát lại chỗ nối. "
+    "Chỉ ghi 1_kich-ban/script.txt SAU KHI người dùng đã duyệt toàn bộ lời đọc (có script.txt là xưởng tự đem đi "
+    "đọc giọng, tốn tiền); trước đó chỉ lưu các phần P*/K* và trình duyệt. "
+    "Không hẹn giờ chạy lại (ScheduleWakeup/Cron/Monitor) và không để agent chạy nền: chờ kết quả agent ngay trong lượt, "
+    "trả lời xong thì kết thúc lượt."
 )
 
 _procs: dict[str, subprocess.Popen] = {}
+IM_LANG = 20 * 60   # giây không có hoạt động thì coi lượt là treo
 on_idle = None   # hàm gọi khi Claude xong một lượt (web dùng để báo thông báo macOS)
 _lock = threading.Lock()
 
@@ -136,7 +147,8 @@ def _run(pid, message):
     c = _conf()
     cmd = ["claude", "-p", message, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits", "--append-system-prompt", SYSTEM,
-           "--allowedTools", *c["allowed_tools"]]
+           "--allowedTools", *c["allowed_tools"],
+           "--disallowedTools", "ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "Monitor", "RemoteTrigger"]
     try:   # đường dẫn tool trên máy này (tools/quet_may.py)
         may = json.load(open(os.path.join(ROOT, "may.json"), encoding="utf-8"))
     except (OSError, ValueError):
@@ -158,7 +170,17 @@ def _run(pid, message):
         _procs[pid] = p
         threading.Thread(target=lambda: err_tail.extend(p.stderr.read().splitlines()[-20:]), daemon=True).start()
         last_save = 0
+        im = {"t": time.time()}
+        def canh():   # lượt treo: không có dòng ra nào quá IM_LANG giây → dừng, giữ phiên để chạy tiếp
+            while p.poll() is None:
+                time.sleep(30)
+                if p.poll() is None and time.time() - im["t"] > IM_LANG:
+                    p._xuong_treo = True
+                    p.terminate()
+                    return
+        threading.Thread(target=canh, daemon=True).start()
         for line in p.stdout:
+            im["t"] = time.time()
             try:
                 e = json.loads(line)
             except json.JSONDecodeError:
@@ -186,7 +208,10 @@ def _run(pid, message):
                 save(rec); last_save = time.time()
         rc = p.wait()
         stopped = rec.pop("_stopped", False) or getattr(p, "_xuong_stopped", False)
-        if stopped:
+        if getattr(p, "_xuong_treo", False):
+            rec["turns"].append({"role": "note", "text": f"Lượt bị treo (không có hoạt động {IM_LANG // 60} phút) nên xưởng đã tự dừng. "
+                                 "Câu trả lời phía trên vẫn còn; trả lời tiếp bình thường.", "t": time.time()})
+        elif stopped:
             rec["turns"].append({"role": "note", "text": "Đã dừng lượt này.", "t": time.time()})
         elif rc != 0:
             rec["turns"].append({"role": "note", "text": "Claude thoát lỗi: " + " ".join(err_tail[-5:])[:600], "t": time.time()})

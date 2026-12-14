@@ -27,6 +27,10 @@ Dữ liệu **chỉ** nằm trong `channels/` của xưởng. `~/phan-tich-kenh/
   - `6_dang/`: `description.txt`, `tags.txt`, `thumb/`. **Thumbnail: chỉ prompt** (xem mục "Ảnh" bên dưới).
 - Khi đổi vị trí file mà `state.json` có ghi đường dẫn, cập nhật đường dẫn trong `state.json`.
 
+## Thời lượng video: 20–25 phút
+
+Mọi video (từ 2026-12-13, video đã đọc giọng trước đó giữ nguyên) dài **20–25 phút, không quá 25 phút**. Số ký tự kịch bản tính theo tốc độ đọc thật của giọng kênh, ghi ở `state.json → script_rules` (`target`, `total_max`, `tts_chars_per_min`) và mục "CẬP NHẬT 2026-12-13" trong `script-rules.md`. Kênh mới: lập quy tắc theo giới hạn này. `giong_ai33.py` cảnh báo khi `giong.wav` quá 25 phút.
+
 ## Ảnh: Claude chỉ viết prompt rồi cho qua
 
 Mọi ảnh của xưởng (logo, thumbnail, banner, ảnh minh hoạ…) **Claude không tự tạo, vẽ, ghép hay chạy công cụ vẽ ảnh**: không SVG, HTML, Swift, PIL, không Muse, không `tools/muse_anh.py`. Quy tắc này thay phần "tạo ảnh / tạo logo" trong skill phan-tich-kenh. Claude chỉ viết prompt ảnh tiếng Anh (2–3 phương án, chữ cần hiện trên ảnh để trong ngoặc kép), lưu file, **in prompt ra cho người dùng chép** sang công cụ vẽ, rồi **cho qua bước đó ngay**: không chờ ảnh, không đòi duyệt ảnh trước khi đi tiếp. Người dùng tự vẽ và chọn ảnh. Chỉ chấm ảnh khi người dùng gửi ảnh và yêu cầu.
